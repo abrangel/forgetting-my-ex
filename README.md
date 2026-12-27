@@ -16,3 +16,14 @@ Export HTML autocontenido (27 dic 2026) de la app "Forgetting My Ex" para audito
 python3 -m http.server 8000
 # abrir http://localhost:8000
 ```
+
+## Desahogo público (GitHub Pages + Supabase)
+- `index.html`: app pública con apodos (18+, aviso "Esto lo podrá leer cualquiera",
+  500 caracteres, destinos/rituales, reacciones fijas, denuncia, borrado propio).
+- `juego.html`: salón 3D anterior, intacto.
+- `supabase/fme_setup.sql`: tablas + RLS + RPCs de moderación en servidor.
+  Activación (una vez): Supabase Dashboard → SQL Editor, cambiar la clave de
+  moderación en el SQL y Run. Sin eso, la página avisa "backend pendiente".
+- La clave publishable del frontend es pública por diseño; anon no accede a
+  tablas directo (RLS sin policies), solo a RPCs SECURITY DEFINER con filtro.
+- Moderación: abrir la página con `?admin` e ingresar la clave elegida.
