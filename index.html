@@ -115,6 +115,22 @@
   .scene-card .se{font-size:1.7rem; display:block; margin-bottom:4px}
   .scene-card b{display:block; font-size:1.02rem}
   .scene-card span{font-size:.85rem; color:var(--ink2)}
+  /* Mapa de postales: cada destino se reconoce por su monumento */
+  .postcards{display:grid; grid-template-columns:repeat(2,1fr); gap:16px; margin-top:18px}
+  @media (max-width:640px){ .postcards{grid-template-columns:1fr} }
+  .postcard{position:relative; border:2px solid var(--line); border-radius:18px; overflow:hidden; padding:0; background:var(--surface2); color:#FFF3E6; text-align:left; min-height:44px; display:block; width:100%}
+  .postcard:hover,.postcard:focus-visible{border-color:var(--gold)}
+  .postcard svg{display:block; width:100%; aspect-ratio:16/9}
+  .postcard .pc-label{position:absolute; left:0; right:0; bottom:0; padding:26px 16px 12px; background:linear-gradient(transparent, rgba(16,8,4,.88) 55%)}
+  .postcard .pc-label b{font-family:"DM Serif Display",Georgia,serif; font-weight:400; font-size:1.55rem; display:block; line-height:1.1}
+  .postcard .pc-label span{font-size:.88rem; color:#FFE3B3; display:block; margin-top:2px}
+  .postcard.soon{opacity:.62; cursor:not-allowed}
+  .postcard .pc-soon{position:absolute; top:10px; right:10px; background:rgba(16,8,4,.82); color:#FFC98A; font-size:.72rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; padding:5px 10px; border-radius:999px}
+  .scenes-group{font-size:1.25rem; margin:26px 0 0}
+  .scenes-group + p{color:var(--ink2); margin:4px 0 0; font-size:.92rem}
+  .dest-hint{position:absolute; left:50%; top:104px; transform:translateX(-50%); z-index:4; max-width:min(560px, calc(100% - 24px)); background:rgba(24,13,8,.82); color:#FFE3B3; border:1px solid rgba(255,201,138,.55); border-radius:999px; padding:8px 16px; font-size:.88rem; font-weight:700; text-align:center; backdrop-filter:blur(4px); transition:opacity .6s ease}
+  .dest-hint[hidden]{display:none}
+  @media (max-width:600px){ .dest-hint{top:196px; font-size:.8rem; border-radius:16px} }
   .auto-badge{position:absolute; left:16px; top:148px; z-index:4; max-width:min(320px,70vw); background:rgba(24,13,8,.72); color:#FFC98A; border-radius:999px; padding:6px 12px; font-size:.78rem; font-weight:700; backdrop-filter:blur(4px)}
   body:not(.is-auto) .auto-badge{display:none}
   /* Móvil: pila de controles sin encimarse — dock abajo, flechas sobre el dock,
@@ -404,6 +420,7 @@
         </div>
         <div class="zone-hud" id="zoneHud">📍 Estás en: <b id="zoneHudName">La Sala</b></div>
         <div class="auto-badge" id="autoBadge">▶ Paseo automático — toca una flecha para caminar tú</div>
+        <div class="dest-hint" id="destHint" hidden></div>
         <!-- Aviso estilo RPG: aparece solo al acercarte a un marco vacío o a un
              retrato, como en los videojuegos, nunca como texto fijo de página -->
         <div class="rpg-prompt" id="rpgPrompt" hidden>
@@ -423,7 +440,7 @@
           <button type="button" id="btnAutoWalk" aria-pressed="true">⏸ Pausar paseo</button>
           <button type="button" data-open="journeyDialog" class="dock-main">🌅 Soltar en 3 pasos</button>
           <button type="button" data-open="avatarDialog">🧑‍🎭 Avatar</button>
-          <button type="button" data-open="scenesDialog">🧭 Escenarios</button>
+          <button type="button" data-open="scenesDialog">🧭 Destinos</button>
           <button type="button" data-open="storiesDialog">Historias</button>
           <button type="button" data-open="peopleDialog">Personas</button>
           <button type="button" data-open="gameDialog">🎯 Desahógate</button>
@@ -436,22 +453,56 @@
 
 </main>
 
-<!-- ESCENARIOS — verlos TODOS y saltar directo a cada uno, sin caminar todo el pasillo -->
+<!-- DESTINOS — mapa de postales: cada lugar se reconoce por su monumento.
+     Al tocar una postal apareces en ese espacio abierto, la cámara te
+     muestra el monumento y caminas hasta el marcador dorado para dejar
+     tu recuerdo en el punto propio de cada destino. -->
 <dialog id="scenesDialog" class="wide" aria-labelledby="scenesTitle">
   <button class="x" data-close aria-label="Cerrar">✕</button>
   <div class="dlg-in">
-    <h2 id="scenesTitle" style="font-size:clamp(1.6rem,3.5vw,2.2rem)">Todos los escenarios</h2>
-    <p style="color:var(--ink2); max-width:40rem; margin:6px 0 0">El salón es largo y los escenarios quedan lejos unos de otros: por eso aquí están <b>los 9 juntos</b>. Toca cualquiera para aparecer ahí mismo, frente a su mural. En cada escenario puedes dejar tu recuerdo <b>en la pared</b> y también <b>en las sillas</b>: busca el marcador dorado «+ TU HISTORIA AQUÍ» sobre el sofá de La Sala, las sillas del Comedor y de París, y la banca del Parque.</p>
+    <h2 id="scenesTitle" style="font-size:clamp(1.6rem,3.5vw,2.2rem)">¿Dónde quieres soltarlo?</h2>
+    <p style="color:var(--ink2); max-width:42rem; margin:6px 0 0">Cada persona elige dónde dejar su recuerdo. Toca una postal: llegarás a ese lugar abierto, frente a su monumento, y podrás dejarlo en su punto propio — un candado, una botella, la arena o una pantalla gigante.</p>
+    <div class="postcards">
+      <button type="button" class="postcard" data-goto-place="paris" aria-label="Ir a París: Torre Eiffel enorme al atardecer, candado en un puente sobre el Sena">
+        <svg viewBox="0 0 320 180" aria-hidden="true"><defs><linearGradient id="pcParisSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b2a5e"/><stop offset=".55" stop-color="#c65a4a"/><stop offset="1" stop-color="#f2a65a"/></linearGradient></defs><rect width="320" height="180" fill="url(#pcParisSky)"/><circle cx="252" cy="52" r="20" fill="#ffd98a"/><path d="M160 14 L168 62 L182 118 L196 150 L178 150 L168 122 L152 122 L142 150 L124 150 L138 118 L152 62 Z M146 96 L174 96 L178 112 L142 112 Z" fill="#2b1c2e" fill-rule="evenodd"/><rect x="150" y="60" width="20" height="5" fill="#2b1c2e"/><path d="M0 150 Q80 132 160 150 T320 150 L320 180 L0 180 Z" fill="#274b63"/><path d="M0 146 Q160 128 320 146" stroke="#e8c98a" stroke-width="5" fill="none"/><g fill="#ffd98a"><circle cx="70" cy="140" r="3"/><circle cx="120" cy="136" r="3"/><circle cx="205" cy="136" r="3"/><circle cx="258" cy="140" r="3"/></g></svg>
+        <span class="pc-label"><b>París</b><span>🗼 Torre Eiffel al atardecer · 🔒 tu candado en el puente del Sena</span></span>
+      </button>
+      <button type="button" class="postcard" data-goto-place="venecia" aria-label="Ir a Venecia: canal, puente de Rialto y góndolas; tu recuerdo se va en una botella por el agua">
+        <svg viewBox="0 0 320 180" aria-hidden="true"><defs><linearGradient id="pcVenSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fb6d9"/><stop offset="1" stop-color="#f2d9b8"/></linearGradient></defs><rect width="320" height="180" fill="url(#pcVenSky)"/><rect x="8" y="58" width="52" height="78" fill="#c97a52"/><rect x="64" y="44" width="46" height="92" fill="#e0a56a"/><rect x="212" y="50" width="48" height="86" fill="#b85c48"/><rect x="272" y="30" width="22" height="106" fill="#a6503c"/><path d="M272 30 L283 8 L294 30 Z" fill="#3f7a6a"/><g fill="#fff3d9"><rect x="20" y="72" width="10" height="16" rx="5"/><rect x="38" y="72" width="10" height="16" rx="5"/><rect x="78" y="60" width="10" height="16" rx="5"/><rect x="92" y="86" width="10" height="16" rx="5"/><rect x="226" y="66" width="10" height="16" rx="5"/><rect x="242" y="92" width="10" height="16" rx="5"/></g><path d="M96 136 Q160 92 224 136 L224 150 L196 150 Q160 116 124 150 L96 150 Z" fill="#f0e6d2"/><rect x="146" y="98" width="28" height="18" fill="#e8dcc2"/><path d="M142 98 L160 86 L178 98 Z" fill="#8a5a44"/><rect y="148" width="320" height="32" fill="#2e7d8c"/><path d="M118 164 Q160 176 204 164 L196 156 L128 156 Z" fill="#17181d"/><rect x="152" y="146" width="18" height="9" fill="#7a1f24"/></svg>
+        <span class="pc-label"><b>Venecia</b><span>🚣 Canal, Rialto y góndolas · 🍾 tu botella se va por el agua</span></span>
+      </button>
+      <button type="button" class="postcard" data-goto-place="galapagos" aria-label="Ir a Galápagos: playa, tortugas gigantes y rocas volcánicas; lo escribes en la arena y una ola lo borra">
+        <svg viewBox="0 0 320 180" aria-hidden="true"><defs><linearGradient id="pcGalSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4aa8d8"/><stop offset="1" stop-color="#cdeef2"/></linearGradient></defs><rect width="320" height="180" fill="url(#pcGalSky)"/><circle cx="52" cy="36" r="17" fill="#fff3b8"/><path d="M196 108 L248 44 L300 108 Z" fill="#4a4a42"/><path d="M232 62 L248 44 L264 62 L254 70 L242 70 Z" fill="#2e2e28"/><rect y="104" width="320" height="34" fill="#2ea8b8"/><path d="M0 132 Q80 124 160 132 T320 132 L320 180 L0 180 Z" fill="#eed9a8"/><ellipse cx="118" cy="134" rx="42" ry="20" fill="#5a6e46"/><path d="M84 128 Q118 106 152 128" stroke="#3e4f30" stroke-width="4" fill="none"/><circle cx="166" cy="132" r="10" fill="#7a8a5e"/><rect x="92" y="148" width="12" height="10" fill="#6e7d54"/><rect x="134" y="148" width="12" height="10" fill="#6e7d54"/><path d="M268 150 L268 116 M268 128 L254 128 L254 114 M268 122 L282 122 L282 108" stroke="#3f7a4a" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M18 158 L44 140 L66 158 Z" fill="#3a3a36"/></svg>
+        <span class="pc-label"><b>Galápagos</b><span>🐢 Playa y tortugas gigantes · 🌊 lo escribes en la arena y la ola lo borra</span></span>
+      </button>
+      <button type="button" class="postcard" data-goto-place="nuevayork" aria-label="Ir a Nueva York: Estatua de la Libertad y rascacielos; tu recuerdo en una pantalla gigante estilo Times Square">
+        <svg viewBox="0 0 320 180" aria-hidden="true"><defs><linearGradient id="pcNySky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3560"/><stop offset="1" stop-color="#c96a5a"/></linearGradient></defs><rect width="320" height="180" fill="url(#pcNySky)"/><g fill="#1c2340"><rect x="150" y="52" width="34" height="98"/><rect x="190" y="30" width="30" height="120"/><rect x="226" y="64" width="38" height="86"/><rect x="270" y="42" width="30" height="108"/></g><g fill="#ffd98a"><rect x="160" y="66" width="6" height="8"/><rect x="172" y="86" width="6" height="8"/><rect x="200" y="48" width="6" height="8"/><rect x="202" y="78" width="6" height="8"/><rect x="238" y="80" width="6" height="8"/><rect x="280" y="60" width="6" height="8"/><rect x="282" y="94" width="6" height="8"/></g><path d="M84 150 L96 92 L104 66 L112 92 L124 150 Z" fill="#4fae94"/><circle cx="104" cy="58" r="9" fill="#4fae94"/><path d="M94 52 L90 38 M100 50 L99 34 M106 50 L108 34 M112 52 L117 38" stroke="#4fae94" stroke-width="4" stroke-linecap="round"/><path d="M112 78 L134 52" stroke="#4fae94" stroke-width="7" stroke-linecap="round"/><circle cx="138" cy="46" r="7" fill="#ffb45e"/><rect x="70" y="150" width="68" height="12" fill="#6e6258"/><rect y="162" width="320" height="18" fill="#274b63"/></svg>
+        <span class="pc-label"><b>Nueva York</b><span>🗽 Estatua de la Libertad y rascacielos · 📺 tu recuerdo en la pantalla gigante</span></span>
+      </button>
+      <button type="button" class="postcard soon" disabled aria-label="Guayaquil, próximamente: Las Peñas, el faro y el malecón">
+        <svg viewBox="0 0 320 180" aria-hidden="true"><rect width="320" height="180" fill="#7a5a7e"/><path d="M0 150 L70 84 L150 118 L230 70 L320 130 L320 180 L0 180 Z" fill="#3e5a44"/><rect x="238" y="42" width="16" height="62" fill="#f0e6d2"/><path d="M234 42 L246 24 L258 42 Z" fill="#c94a32"/><circle cx="246" cy="52" r="6" fill="#ffd98a"/><g fill="#ffd98a"><circle cx="60" cy="122" r="3"/><circle cx="104" cy="112" r="3"/><circle cx="160" cy="124" r="3"/><circle cx="206" cy="104" r="3"/></g><rect y="158" width="320" height="22" fill="#274b63"/></svg>
+        <span class="pc-soon">Próximamente</span>
+        <span class="pc-label"><b>Guayaquil</b><span>Las Peñas y el faro · tu farol subirá desde el malecón</span></span>
+      </button>
+      <button type="button" class="postcard soon" disabled aria-label="Machu Picchu, próximamente: ruinas y montañas con niebla">
+        <svg viewBox="0 0 320 180" aria-hidden="true"><rect width="320" height="180" fill="#8ab8c9"/><path d="M120 150 L196 34 L272 150 Z" fill="#3f6a54"/><path d="M20 150 L86 74 L152 150 Z" fill="#527a5e"/><g fill="#9a958a"><rect x="96" y="132" width="130" height="10"/><rect x="112" y="120" width="98" height="10"/><rect x="128" y="108" width="66" height="10"/></g><ellipse cx="90" cy="66" rx="72" ry="14" fill="#ffffff" opacity=".65"/><ellipse cx="240" cy="92" rx="80" ry="15" fill="#ffffff" opacity=".55"/></svg>
+        <span class="pc-soon">Próximamente</span>
+        <span class="pc-label"><b>Machu Picchu</b><span>Ruinas entre montañas con niebla · tu cinta se la llevará el viento</span></span>
+      </button>
+    </div>
+    <h3 class="scenes-group serif">En casa</h3>
+    <p>Los cuartos del salón, para soltarlo en privado. En cada uno puedes dejar tu recuerdo en la pared o sobre las sillas y el sofá.</p>
     <div class="scenes-grid">
       <button type="button" class="scene-card" data-goto-place="sala"><span class="se">🛋️</span><b>La Sala</b><span>Mural en la pared + recuerdos en el sofá</span></button>
-      <button type="button" class="scene-card" data-goto-place="comedor"><span class="se">🍽️</span><b>El Comedor</b><span>Mural en la pared + recuerdos en las 4 sillas de la mesa</span></button>
-      <button type="button" class="scene-card" data-goto-place="parque"><span class="se">🌳</span><b>El Parque</b><span>Mural en la pared + recuerdos en la banca</span></button>
+      <button type="button" class="scene-card" data-goto-place="comedor"><span class="se">🍽️</span><b>El Comedor</b><span>Mural en la pared + recuerdos en las 4 sillas</span></button>
       <button type="button" class="scene-card" data-goto-place="bano"><span class="se">🛁</span><b>El Baño</b><span>Mural en la pared, junto al espejo</span></button>
-      <button type="button" class="scene-card" data-goto-place="mall"><span class="se">🛍️</span><b>Centro Comercial</b><span>Mural en la pared, entre el Café y el Cine</span></button>
-      <button type="button" class="scene-card" data-goto-place="oscuro"><span class="se">🕯️</span><b>El Cuarto Oscuro</b><span>Cuarto vacío: una mesa, una vela y su mural</span></button>
-      <button type="button" class="scene-card" data-goto-place="venecia"><span class="se">🚣</span><b>Venecia</b><span>Mural junto al canal y la góndola</span></button>
-      <button type="button" class="scene-card" data-goto-place="paris"><span class="se">🗼</span><b>París</b><span>Mural en la pared + recuerdos en las sillas del café</span></button>
-      <button type="button" class="scene-card" data-goto-place="nuevayork"><span class="se">🌆</span><b>Nueva York</b><span>Mural frente a los rascacielos y el taxi</span></button>
+      <button type="button" class="scene-card" data-goto-place="oscuro"><span class="se">🕯️</span><b>El Cuarto Oscuro</b><span>Una mesa, una vela y su mural</span></button>
+    </div>
+    <h3 class="scenes-group serif">Cerca de casa</h3>
+    <p>Los rincones de siempre del salón, mientras les llega su rediseño.</p>
+    <div class="scenes-grid">
+      <button type="button" class="scene-card" data-goto-place="parque"><span class="se">🌳</span><b>El Parque</b><span>Mural en la pared + recuerdos en la banca</span></button>
+      <button type="button" class="scene-card" data-goto-place="mall"><span class="se">🛍️</span><b>Centro Comercial</b><span>Mural entre el Café y el Cine</span></button>
     </div>
   </div>
 </dialog>
@@ -532,19 +583,26 @@
           </div>
         </div>
         <div class="field">
-          <label for="fPlace">¿Dónde terminó? Elige el escenario de tu mural</label>
+          <label for="fPlace">¿Dónde quieres dejar tu recuerdo?</label>
           <select id="fPlace">
-            <option value="sala">🛋️ En la sala de la casa</option>
-            <option value="comedor">🍽️ En un comedor / restaurante</option>
-            <option value="parque">🌳 En un parque</option>
-            <option value="bano">🛁 En el baño (a llorar a escondidas)</option>
-            <option value="mall">🛍️ En un centro comercial</option>
-            <option value="oscuro">🕯️ En el cuarto oscuro, junto a la vela</option>
-            <option value="venecia">🚣 En Venecia</option>
-            <option value="paris">🗼 En París</option>
-            <option value="nuevayork">🌆 En Nueva York</option>
+            <optgroup label="Destinos para soltar">
+              <option value="paris">🗼 París — candado en el puente del Sena</option>
+              <option value="venecia">🚣 Venecia — botella que se va por el canal</option>
+              <option value="galapagos">🐢 Galápagos — escrito en la arena, lo borra una ola</option>
+              <option value="nuevayork">🗽 Nueva York — pantalla gigante estilo Times Square</option>
+            </optgroup>
+            <optgroup label="En casa">
+              <option value="sala">🛋️ En la sala de la casa</option>
+              <option value="comedor">🍽️ En un comedor / restaurante</option>
+              <option value="bano">🛁 En el baño (a llorar a escondidas)</option>
+              <option value="oscuro">🕯️ En el cuarto oscuro, junto a la vela</option>
+            </optgroup>
+            <optgroup label="Cerca de casa">
+              <option value="parque">🌳 En un parque</option>
+              <option value="mall">🛍️ En un centro comercial</option>
+            </optgroup>
           </select>
-          <div class="hint">Tu retrato se colgará en el mural de ese escenario dentro del salón, junto a las demás historias que terminaron en el mismo lugar.</div>
+          <div class="hint">En un destino, tu recuerdo quedará en su punto propio (el candado, la botella, la arena o la pantalla), frente al monumento. En casa, se colgará en el mural de ese cuarto.</div>
         </div>
         <div class="field">
           <label for="fTitle">Ponle un título a tu historia</label>
@@ -601,7 +659,7 @@
           <input type="checkbox" id="fAge" required />
           <label for="fAge"><b>Tengo 18 años o más y acepto las normas</b><span>Control de edad y moderación: sin apellidos, sin @cuentas, sin teléfonos ni mensajes privados de nadie. El sistema bloquea datos de contacto y puedes denunciar o borrar tu historia cuando quieras.</span></label>
         </div>
-        <button type="submit" class="btn btn-primary" style="width:100%">Colgar mi historia en el mural (solo esta sesión)</button>
+        <button type="submit" class="btn btn-primary" style="width:100%">Dejar mi recuerdo (solo esta sesión)</button>
         <p class="preview-note" style="margin-top:10px">Nada se guarda ni se envía: al cerrar la página, tu historia desaparece.</p>
       </form>
 
@@ -611,7 +669,7 @@
           <div class="body">
             <div class="meta"><span class="avatar" id="pvAvatar" style="background:#C94A32">?</span><span id="pvAuthor">Tu nombre</span><span>· ahora mismo</span></div>
             <h3 id="pvTitle">Tu título aparecerá aquí</h3>
-            <p class="excerpt" id="pvExcerpt" style="-webkit-line-clamp:4">Empieza a escribir y mira cómo tu tarjeta cobra vida. Así se verá en el mural de tu escenario.</p>
+            <p class="excerpt" id="pvExcerpt" style="-webkit-line-clamp:4">Empieza a escribir y mira cómo tu tarjeta cobra vida. Así se verá donde lo dejes.</p>
             <div class="tags" id="pvTags"><span class="tag vent">Solo desahogo</span></div>
           </div>
         </div>
@@ -824,7 +882,7 @@
           <button class="tbtn-theme" type="button" data-theme="jardin" aria-pressed="false">🌿 Jardín</button>
           <button class="tbtn-theme" type="button" data-theme="playa" aria-pressed="false">🌊 Playa</button>
         </div>
-        <p style="color:var(--ink2); font-size:.88rem; margin:10px 0 0">París y Venecia ya viven dentro del salón: salta a ellos desde 🧭 Escenarios.</p>
+        <p style="color:var(--ink2); font-size:.88rem; margin:10px 0 0">París, Venecia, Galápagos y Nueva York son espacios abiertos con su monumento: elige tu postal en 🧭 Destinos.</p>
       </div>
       <div class="settings-box">
         <h3>Gráficos y rendimiento</h3>
@@ -974,6 +1032,7 @@
           <button type="button" class="btn btn-ghost" id="btnGoCard">🪪 Ver mi tarjeta</button>
           <button type="button" class="btn btn-ghost" data-goto-place="paris">🗼 Celebrar en París</button>
           <button type="button" class="btn btn-ghost" data-goto-place="venecia">🚣 Celebrar en Venecia</button>
+          <button type="button" class="btn btn-ghost" data-goto-place="galapagos">🐢 Celebrar en Galápagos</button>
         </div>
       </div>
     </div>
@@ -1118,7 +1177,7 @@
     });
     var note = $("#unlockNote");
     if(note) note.textContent = "Tienes " + progress.points + " puntos · Nivel " + level() +
-      " · " + progress.released + " recuerdos soltados · " + progress.resisted + " tentaciones resistidas. París y Venecia ya están abiertos en 🧭 Escenarios.";
+      " · " + progress.released + " recuerdos soltados · " + progress.resisted + " tentaciones resistidas. París, Venecia, Galápagos y Nueva York te esperan en 🧭 Destinos.";
   }
   window.FME_onReleased = function(){
     progress.released++; progress.points += 1;
@@ -1555,6 +1614,7 @@
     oscuro: { label:"El cuarto oscuro" },
     venecia:{ label:"Venecia" },
     paris:  { label:"París" },
+    galapagos:{ label:"Galápagos" },
     nuevayork:{ label:"Nueva York" }
   };
 
@@ -1875,7 +1935,10 @@
     if(place && PLACES[place]){ $("#fPlace").value = place; syncPreview(); }
     var note = $("#shareSpotNote");
     if(note){
-      if(window.FME_pendingChairId !== null){
+      if(window.FME_pendingChairId !== null && window.FME_pendingChairId >= 100){
+        note.style.display = "block";
+        note.textContent = "📍 Este recuerdo quedará en " + (chairLabel || "el punto que tocaste") + ", frente al monumento. Al publicar, aparecerá ahí mismo, en tu pantalla.";
+      } else if(window.FME_pendingChairId !== null){
         note.style.display = "block";
         note.textContent = "🪑 Este recuerdo irá en " + (chairLabel || "la silla que tocaste") + ", no en la pared. Al publicar, la foto de tu ex quedará sobre esa silla.";
       } else {
@@ -2056,7 +2119,8 @@
       time: "ahora mismo", hugs: 0, hugged: false, aboutOn: aboutOn, comments: [], demo:false, mine:true
     };
     stories.unshift(s);
-    var onChair = window.FME_pendingChairId !== null && window.FME_pendingChairId !== undefined;
+    var pendingSpot = window.FME_pendingChairId;
+    var onChair = pendingSpot !== null && pendingSpot !== undefined;
     if(window.FME_addPortrait) window.FME_addPortrait({ id:s.id, author:s.author, ex:s.ex, title:s.title, img:s.img, place:s.place });
     window.FME_pendingChairId = null;
     if(aboutOn){
@@ -2075,7 +2139,7 @@
     var pv = $("#pvImg"); pv.hidden = true; pv.removeAttribute("src"); $("#pvPhotoText").style.display = "";
     $("#aboutFields").hidden = true; syncPreview();
     var sd = document.getElementById("shareDialog"); if(sd && sd.open) sd.close();
-    toast((onChair ? "Tu recuerdo ya está sobre la silla en " : "Tu retrato ya cuelga en el mural de ") + ((PLACES[s.place]||{}).label || "tu escenario") + " — solo en tu pantalla, no se guardó 💛");
+    toast(((pendingSpot >= 100 || ["paris","venecia","galapagos","nuevayork"].indexOf(s.place) > -1) ? "Tu recuerdo ya quedó en su punto de " : onChair ? "Tu recuerdo ya está sobre la silla en " : "Tu retrato ya cuelga en el mural de ") + ((PLACES[s.place]||{}).label || "tu escenario") + " — solo en tu pantalla, no se guardó 💛");
   });
 
   /* Acerca de mí */
@@ -2300,15 +2364,11 @@
     var dock = document.querySelector(".world-dock");
     var rp = $("#rpgPrompt");
     if(!pad || !dock) return;
-    if(window.innerWidth > 600){
-      pad.style.bottom = ""; if(rp) rp.style.bottom = "";
-      return;
-    }
     var stageH = dock.offsetParent ? dock.offsetParent.clientHeight : window.innerHeight;
     var dockBottom = stageH - dock.offsetTop - dock.offsetHeight;
     var padBottom = dockBottom + dock.offsetHeight + 14;
     pad.style.bottom = padBottom + "px";
-    if(rp) rp.style.bottom = (padBottom + 98 + 12) + "px";
+    if(rp) rp.style.bottom = (window.innerWidth <= 600 ? padBottom + 98 + 12 : dockBottom + dock.offsetHeight + 12) + "px";
   }
   window.addEventListener("resize", fitControls);
   window.addEventListener("load", fitControls);
@@ -2376,7 +2436,7 @@ function initSalon(){
 
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x4a3423);
-  camera = new THREE.PerspectiveCamera(55, 1.6, 0.1, 200);
+  camera = new THREE.PerspectiveCamera(55, 1.6, 0.1, 600); /* lejos: los destinos viven fuera del salón */
   clock = { elapsedTime: 0, _last: performance.now(),
     getDelta: function(){ var now = performance.now();
       var dt = (now - this._last) / 1000; this._last = now;
@@ -2408,7 +2468,7 @@ function initSalon(){
   var lampLights = [];
   /* Luz puntual en una de cada dos lámparas: el salón largo se ve igual de
      cálido y el render se mantiene ligero en celulares y equipos modestos */
-  [-48, -24, 0, 24, 48].forEach(function(z){
+  [-24, 0, 24].forEach(function(z){
     var p = new THREE.PointLight(0xffe9c9, 0.8, 19, 1.6);
     p.position.set(0, 5.6, z); scene.add(p); lampLights.push(p);
   });
@@ -2765,7 +2825,7 @@ function initSalon(){
     var t = texFrom(c, false); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
   })();
   var shaftMat = volMaterial(shaftAlphaTex, 0.03, true);
-  [-48,-36,-24,-12,0,12,24,36,48].forEach(function(z){
+  [-36,-24,-12,0,12,24].forEach(function(z){
     var cone = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 1.75, 5.7, 14, 1, true), shaftMat);
     cone.position.set(0, 3.05, z); cone.renderOrder = 7;
     volumetricGroup.add(cone); shaftCones.push({ z: z, mesh: cone });
@@ -2783,7 +2843,7 @@ function initSalon(){
     g.putImageData(img, 0, 0);
     var t = texFrom(c, false); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
   })();
-  [-38,-20,-2,16,34,50].forEach(function(z, i){
+  [-38,-20,-2,16].forEach(function(z, i){
     var mist = new THREE.Mesh(new THREE.PlaneGeometry(21, 3.4),
       volMaterial(mistAlphaTex, z === -38 ? 0.05 : 0.03, false));
     mist.position.set(0, 1.7, z); mist.renderOrder = 8;
@@ -2856,7 +2916,7 @@ function initSalon(){
     });
     var mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
     var virtualCam = new THREE.PerspectiveCamera();
-    var entry = { mesh: mesh, rt: rt, cz: opts.cz || 0, uniforms: uniforms,
+    var entry = { mesh: mesh, rt: rt, cz: opts.cz || 0, place: opts.place || null, uniforms: uniforms,
       update: function(){
         var normal = new THREE.Vector3();
         mesh.getWorldDirection(normal); /* +Z local = normal del plano */
@@ -3135,8 +3195,11 @@ function initSalon(){
     }
     wall(108,7, -12,3.5,0,  Math.PI/2);
     wall(108,7,  12,3.5,0, -Math.PI/2);
-    wall(24,7, 0,3.5,-54, 0);
-    wall(24,7, 0,3.5, 54, Math.PI);
+    /* El salón termina en La Sala y en el Cuarto Oscuro: los destinos
+       turísticos ya no son tramos de este pasillo, son espacios abiertos
+       aparte (ver buildDestinations). */
+    wall(24,7, 0,3.5,-42.5, 0);
+    wall(24,7, 0,3.5, 30.5, Math.PI);
     var ceilMat = std(0x7d6040, 1); themeMats.ceil = ceilMat;
     ceilMat.map = cloneTex(plasterAlbedo, 8, 36);
     ceilMat.normalMap = cloneTex(plasterNormal, 8, 36);
@@ -3147,22 +3210,24 @@ function initSalon(){
       box(0.18,0.5,108, trimMat, x, 0.25, 0);
       box(0.14,0.22,108, std(0xb9822e,.7), x, 4.9, 0);
     });
-    box(24,0.5,0.18, trimMat, 0, 0.25, -53.9);
-    box(24,0.5,0.18, trimMat, 0, 0.25, 53.9);
-    /* Lámparas colgantes */
-    [-48,-36,-24,-12,0,12,24,36,48].forEach(function(z){
-      var cord = new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,1.1), std(0x3a2a1e,.6));
-      cord.position.set(0,6.45,z); scene.add(cord);
-      var shade = new THREE.Mesh(new THREE.ConeGeometry(0.55,0.45,24,1,true),
+    box(24,0.5,0.18, trimMat, 0, 0.25, -42.4);
+    box(24,0.5,0.18, trimMat, 0, 0.25, 30.4);
+    /* Lámparas colgantes LATERALES, alternando pared: ninguna cuelga del
+       centro del pasillo, así ninguna columna oscura tapa al personaje */
+    [-36,-24,-12,0,12,24].forEach(function(z, i){
+      var lx = i % 2 ? 8.2 : -8.2;
+      var cord = new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,0.9), std(0x3a2a1e,.6));
+      cord.position.set(lx,6.55,z); scene.add(cord);
+      var shade = new THREE.Mesh(new THREE.ConeGeometry(0.42,0.36,20,1,true),
         std(0x8a4a2a,.45,{side:THREE.DoubleSide, rim:.35, emissive:0x552200, emissiveIntensity:.4}));
-      shade.position.set(0,6.15,z); shade.castShadow = true; scene.add(shade);
+      shade.position.set(lx,6.3,z); shade.castShadow = true; scene.add(shade);
       var bulbMat = new THREE.MeshStandardMaterial({ color:0xffd9a0, emissive:0xffb45e, emissiveIntensity:1.1 });
       (themeMats.bulbs = themeMats.bulbs || []).push(bulbMat);
       themeMats.bulb = bulbMat;
-      var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.17,16,12), bulbMat);
-      bulb.position.set(0,5.95,z); scene.add(bulb);
-      var lampGlow = addGlow(0, 5.95, z, 1.7, 1.5, 1.05, 0.55, 0.5); /* halo para el bloom */
-      lampUnits.push({ z: z, shade: shade, bulb: bulb, glow: lampGlow });
+      var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.14,16,12), bulbMat);
+      bulb.position.set(lx,6.12,z); scene.add(bulb);
+      var lampGlow = addGlow(lx, 6.12, z, 1.4, 1.5, 1.05, 0.55, 0.5);
+      lampUnits.push({ x: lx, z: z, shade: shade, bulb: bulb, glow: lampGlow });
     });
   })();
 
@@ -3172,7 +3237,16 @@ function initSalon(){
      pared); las historias nuevas se cuelgan en el escenario elegido. */
   var portraitObjs = [];
   var clickTargets = []; /* todo lo tocable en los murales: foto Y marco entero */
-  var SLOT_ZONES = { sala:24, comedor:12, parque:0, bano:-12, mall:-24, oscuro:-36, venecia:36, paris:48, nuevayork:-48 };
+  var SLOT_ZONES = { sala:24, comedor:12, parque:0, bano:-12, mall:-24, oscuro:-36 };
+  /* Destinos abiertos, muy lejos del salón: cada uno es un espacio propio
+     con cielo, monumento enorme al frente y su punto para soltar. */
+  var DEST_X = { paris:200, venecia:390, galapagos:580, nuevayork:770 };
+  var DEST_INFO = {
+    paris:    { name:"París",       sky:0xf2a65a, fog:0xe8906a, hint:"🔒 Camina al marcador dorado: tu candado en el puente" },
+    venecia:  { name:"Venecia",     sky:0xbfe0ee, fog:0xd9e6dd, hint:"🍾 Camina al marcador dorado: tu botella junto al canal" },
+    galapagos:{ name:"Galápagos",   sky:0xa8dcf2, fog:0xcdeef2, hint:"🌊 Camina al marcador dorado: escríbelo en la arena" },
+    nuevayork:{ name:"Nueva York",  sky:0x8a6a8e, fog:0xa87a7e, hint:"📺 Camina al marcador dorado: tu pantalla gigante" }
+  };
   var SLOTS = [];
   Object.keys(SLOT_ZONES).forEach(function(place){
     var cz = SLOT_ZONES[place];
@@ -3323,7 +3397,7 @@ function initSalon(){
     clickTargets.push(frame, pic);
     slot.clickMeshes = [frame, pic];
   });
-  portraitsData.forEach(placePortrait);
+  /* los retratos de ejemplo se cuelgan tras crear sillas y puntos rituales */
 
   /* ===== Recuerdos EN LAS SILLAS =====
      No solo la pared: el sofá de La Sala, las 4 sillas del Comedor, la
@@ -3342,19 +3416,48 @@ function initSalon(){
     { id:6,  place:"comedor", label:"una silla del Comedor",       x: 0.9, z:13.4, seatY:0.60, ry: 0 },
     { id:7,  place:"parque",  label:"la banca de El Parque",       x: 4.6, z:0,    seatY:0.64, ry: 0 },
     { id:8,  place:"parque",  label:"la banca de El Parque",       x: 5.8, z:0,    seatY:0.64, ry: 0 },
-    { id:9,  place:"paris",   label:"una silla del café de París", x: 6.45, z:45.5, seatY:0.52, ry:-Math.PI/2 },
-    { id:10, place:"paris",   label:"una silla del café de París", x:-4.55, z:50.5, seatY:0.52, ry:-Math.PI/2 }
+    /* Puntos propios de cada destino (id >= 100): ahí se deja el recuerdo,
+       frente al monumento. Dos por destino: uno puede llevar ya una
+       historia de ejemplo y el otro espera la tuya. */
+    { id:101, kind:"ritual", icon:"🔒", place:"paris",     label:"el candado del puente de París",        x:DEST_X.paris-5,     z:-3.0, seatY:0.95, ry:0, verb:"Poner mi candado aquí",        texTitle:"TU CANDADO AQUÍ",      texSub:"Deja tu recuerdo en París" },
+    { id:102, kind:"ritual", icon:"🔒", place:"paris",     label:"el candado del puente de París",        x:DEST_X.paris+5,     z:-3.0, seatY:0.95, ry:0, verb:"Poner mi candado aquí",        texTitle:"TU CANDADO AQUÍ",      texSub:"Deja tu recuerdo en París" },
+    { id:103, kind:"ritual", icon:"🍾", place:"venecia",   label:"la botella junto al canal de Venecia",  x:DEST_X.venecia-5,   z:8.7,  seatY:0.75, ry:0, verb:"Soltar mi botella aquí",       texTitle:"TU BOTELLA AQUÍ",      texSub:"Que se la lleve el canal" },
+    { id:104, kind:"ritual", icon:"🍾", place:"venecia",   label:"la botella junto al canal de Venecia",  x:DEST_X.venecia+5,   z:8.7,  seatY:0.75, ry:0, verb:"Soltar mi botella aquí",       texTitle:"TU BOTELLA AQUÍ",      texSub:"Que se la lleve el canal" },
+    { id:105, kind:"ritual", icon:"🌊", place:"galapagos", label:"lo escrito en la arena de Galápagos",   x:DEST_X.galapagos-5, z:1.5,  seatY:0.45, ry:0, verb:"Escribirlo en la arena",       texTitle:"ESCRÍBELO EN LA ARENA", texSub:"La ola lo soltará por ti" },
+    { id:106, kind:"ritual", icon:"🌊", place:"galapagos", label:"lo escrito en la arena de Galápagos",   x:DEST_X.galapagos+5, z:1.5,  seatY:0.45, ry:0, verb:"Escribirlo en la arena",       texTitle:"ESCRÍBELO EN LA ARENA", texSub:"La ola lo soltará por ti" },
+    { id:107, kind:"ritual", icon:"📺", place:"nuevayork", label:"la pantalla gigante de Nueva York",     x:DEST_X.nuevayork+2.5, z:-1.6, seatY:1.05, ry:0, verb:"Ponerlo en la pantalla",     texTitle:"TU PANTALLA AQUÍ",     texSub:"Tu recuerdo en Times Square" },
+    { id:108, kind:"ritual", icon:"📺", place:"nuevayork", label:"la pantalla gigante de Nueva York",     x:DEST_X.nuevayork+7.5, z:-1.6, seatY:1.05, ry:0, verb:"Ponerlo en la pantalla",     texTitle:"TU PANTALLA AQUÍ",     texSub:"Tu recuerdo en Times Square" }
   ];
+  function ritualTex(slot){
+    var c = document.createElement("canvas"); c.width = 640; c.height = 720;
+    var g = c.getContext("2d");
+    g.fillStyle = "#3d2b1d"; g.fillRect(0,0,640,720);
+    g.strokeStyle = "#ffcf8f"; g.lineWidth = 6; g.setLineDash([18,13]);
+    g.strokeRect(24,24,592,672); g.setLineDash([]);
+    g.textAlign = "center";
+    g.font = "150px Georgia, serif"; g.fillText(slot.icon || "+", 320, 250);
+    g.fillStyle = "#ffe3b3"; g.font = "600 52px Georgia, serif";
+    var words = (slot.texTitle || "TU HISTORIA AQUÍ").split(" "), lines = [], cur = "";
+    words.forEach(function(w){ if((cur + " " + w).trim().length > 14){ lines.push(cur.trim()); cur = w; } else cur += " " + w; });
+    if(cur.trim()) lines.push(cur.trim());
+    lines.forEach(function(ln, i){ g.fillText(ln, 320, 400 + i * 64); });
+    g.fillStyle = "#ffd9a0"; g.font = "600 34px Georgia, serif";
+    g.fillText(slot.texSub || "", 320, 400 + lines.length * 64 + 26);
+    var t = new THREE.CanvasTexture(c);
+    if(THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
   CHAIR_SLOTS.forEach(function(slot){
-    slot.kind = "silla"; slot.taken = false;
+    if(!slot.kind) slot.kind = "silla";
+    slot.taken = false;
     var grp = new THREE.Group();
     grp.position.set(slot.x, slot.seatY + 0.58, slot.z); grp.rotation.y = slot.ry; grp.rotation.x = -0.1;
     var fmat = std(0x8a5a24, .45, { emissive: 0xb9822e, emissiveIntensity: .22, rim:.12, metalness:.3 });
     var frame = new THREE.Mesh(new THREE.BoxGeometry(0.98, 1.18, 0.07), fmat);
     frame.castShadow = true; frame.userData.addPlace = slot.place; frame.userData.chairId = slot.id; frame.userData.chairLabel = slot.label; grp.add(frame);
     var pic = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 1.06),
-      new THREE.MeshStandardMaterial({ map: emptyTex, roughness: .8,
-        color: 0x9a8468, emissive: 0x000000, emissiveIntensity: 0 }));
+      new THREE.MeshStandardMaterial({ map: slot.kind === "ritual" ? ritualTex(slot) : emptyTex, roughness: .8,
+        color: slot.kind === "ritual" ? 0xffffff : 0x9a8468, emissive: 0x000000, emissiveIntensity: 0 }));
     pic.position.z = 0.045; pic.userData.addPlace = slot.place; pic.userData.chairId = slot.id; pic.userData.chairLabel = slot.label; grp.add(pic);
     scene.add(grp);
     slot.emptyGrp = grp;
@@ -3367,6 +3470,16 @@ function initSalon(){
     addFrameMeshes.push({ pic: pic, frameMat: fmat, slot: slot });
     clickTargets.push(frame, pic);
     slot.clickMeshes = [frame, pic];
+  });
+  portraitsData.forEach(function(pd){
+    if(DEST_X[pd.place] !== undefined){
+      for(var i=0;i<CHAIR_SLOTS.length;i++){
+        if(CHAIR_SLOTS[i].kind === "ritual" && CHAIR_SLOTS[i].place === pd.place && !CHAIR_SLOTS[i].taken){
+          claimSlotVisuals(CHAIR_SLOTS[i]); buildChairPortrait(pd, CHAIR_SLOTS[i]); return;
+        }
+      }
+    }
+    placePortrait(pd);
   });
   function buildChairPortrait(pd, slot){
     var grp = new THREE.Group();
@@ -3395,6 +3508,33 @@ function initSalon(){
     plate.position.set(0, -0.72, 0.03); grp.add(plate);
     var flame = new THREE.Mesh(new THREE.SphereGeometry(0.045,10,8), new THREE.MeshStandardMaterial({ color:0xffc46b, emissive:0xff9d3c, emissiveIntensity:1.2 }));
     flame.position.set(0.62, -0.5, 0.12); flame.scale.y = 1.5; grp.add(flame);
+    if(slot.kind === "ritual"){
+      /* El objeto del ritual queda junto a tu foto: candado, botella,
+         escrito en la arena o brillo de pantalla */
+      var goldM = std(0xd9a95c,.3,{ metalness:.8, roughness:.3, rim:.5 });
+      if(slot.place === "paris"){
+        var lockBody = new THREE.Mesh(new THREE.BoxGeometry(0.34,0.4,0.12), goldM);
+        lockBody.position.set(-0.72,-0.35,0.1); grp.add(lockBody);
+        var shackle = new THREE.Mesh(new THREE.TorusGeometry(0.13,0.035,8,16,Math.PI), goldM);
+        shackle.position.set(-0.72,-0.13,0.1); grp.add(shackle);
+      } else if(slot.place === "venecia"){
+        var bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.13,0.52,12),
+          std(0x2e6e4e,.25,{ rim:.6, metalness:.1 }));
+        bottle.position.set(-0.72,-0.3,0.1); bottle.rotation.z = 0.5; grp.add(bottle);
+        var neck = new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.07,0.24,10), bottle.material);
+        neck.position.set(-0.85,-0.02,0.1); neck.rotation.z = 0.5; grp.add(neck);
+        var paper = new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,0.3,8), std(0xf3e6cf,.9));
+        paper.position.set(-0.6,-0.42,0.16); paper.rotation.z = 1.2; grp.add(paper);
+      } else if(slot.place === "galapagos"){
+        var sandTxt = new THREE.Mesh(new THREE.PlaneGeometry(1.15,0.34),
+          new THREE.MeshBasicMaterial({ color:0x8a6a42, transparent:true, opacity:.85 }));
+        sandTxt.position.set(0,-0.78,0.3); sandTxt.rotation.x = -0.9; grp.add(sandTxt);
+      } else if(slot.place === "nuevayork"){
+        var screenGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.3,1.5),
+          new THREE.MeshBasicMaterial({ color:0x8fe8ff, transparent:true, opacity:.28, blending:THREE.AdditiveBlending, depthWrite:false }));
+        screenGlow.position.set(0,0,0.16); grp.add(screenGlow);
+      }
+    }
     scene.add(grp);
     portraitObjs.push({ id: pd.id, author: pd.author, title: pd.title, x: slot.x, z: slot.z, frameMat: frameMat, flame: flame, pic: pic, grp: grp });
   }
@@ -3427,6 +3567,15 @@ function initSalon(){
         if(CHAIR_SLOTS[i].id === cid && !CHAIR_SLOTS[i].taken){
           claimSlotVisuals(CHAIR_SLOTS[i]);
           buildChairPortrait(pd, CHAIR_SLOTS[i]);
+          return true;
+        }
+      }
+    }
+    if(DEST_X[pd.place] !== undefined){
+      for(var j=0;j<CHAIR_SLOTS.length;j++){
+        if(CHAIR_SLOTS[j].kind === "ritual" && CHAIR_SLOTS[j].place === pd.place && !CHAIR_SLOTS[j].taken){
+          claimSlotVisuals(CHAIR_SLOTS[j]);
+          buildChairPortrait(pd, CHAIR_SLOTS[j]);
           return true;
         }
       }
@@ -3466,16 +3615,16 @@ function initSalon(){
   /* Paredes del mural en tonos cálidos medios, no crema casi blanco:
      con la luz del salón y el bloom del modo Cine, los tonos claros
      anteriores se quemaban a blanco alrededor de los marcos de fotos. */
+  /* Solo los cuartos de casa viven en el salón. París, Venecia, Galápagos
+     y Nueva York son destinos abiertos aparte: ningún monumento en
+     miniatura dentro de un pasillo. */
   var ZONES = [
-    { key:"paris",   cz: 48, name:"PARÍS",            floor:0x8a7a5e, wall:0xc7ad84 },
-    { key:"venecia", cz: 36, name:"VENECIA",          floor:0x7d6a4a, wall:0xb9a077 },
     { key:"sala",    cz: 24, name:"LA SALA",          floor:0x8a5a34, wall:0xc9a87c },
     { key:"comedor", cz: 12, name:"EL COMEDOR",       floor:0x74522e, wall:0xbf9f72 },
     { key:"parque",  cz:  0, name:"EL PARQUE",        floor:0x4e7d3a, wall:0x84a268 },
     { key:"bano",    cz:-12, name:"EL BAÑO",          floor:0xb9cdd1, wall:0x93b6bc },
     { key:"mall",    cz:-24, name:"CENTRO COMERCIAL", floor:0x9aa0a8, wall:0xafa28e },
-    { key:"oscuro",  cz:-36, name:"EL CUARTO OSCURO", floor:0x17130f, wall:0x2a211a },
-    { key:"nuevayork", cz:-48, name:"NUEVA YORK",     floor:0x565a63, wall:0x39404e }
+    { key:"oscuro",  cz:-36, name:"EL CUARTO OSCURO", floor:0x17130f, wall:0x2a211a }
   ];
   function makeSignTex(title, sub){
     var c = document.createElement("canvas"); c.width = 1024; c.height = 160;
@@ -3513,12 +3662,12 @@ function initSalon(){
         p.receiveShadow = true; scene.add(p);
       });
       var signTex = makeSignTex(zn.name, "Mural de historias");
-      var sign = new THREE.Mesh(new THREE.PlaneGeometry(4.9, 0.77),
+      var sign = new THREE.Mesh(new THREE.PlaneGeometry(3.9, 0.61),
         new THREE.MeshStandardMaterial({ map: signTex, side: THREE.DoubleSide, roughness:.6,
           transparent:true, opacity:1,
           emissive:0xffffff, emissiveMap:signTex, emissiveIntensity:.20 }));
       /* Alto y angosto: nunca tapa la cámara ni el centro del pasillo */
-      sign.position.set(0, 6.28, zn.cz); scene.add(sign);
+      sign.position.set(0, 6.45, zn.cz); scene.add(sign);
       signMeshes.push({ z: zn.cz, mesh: sign });
     });
 
@@ -3655,83 +3804,667 @@ function initSalon(){
     candleLight.position.set(0, 1.7, -36); scene.add(candleLight);
     obstacles.push({ x:0, z:-36, r:2.0 });
 
-    /* VENECIA: el canal corre junto a la pared, con su góndola amarrada */
-    /* Fondo del canal con cáusticas + superficie con reflexión planar real */
-    var canalBed = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 11.9),
-      makeCausticsMat({ base:0x123c4c, light:0xa8e2f2, scale:1.15, strength:.95 }));
-    canalBed.rotation.x = -Math.PI/2; canalBed.position.set(-8.2, 0.018, 36); decorGroup.add(canalBed);
-    var water = makeReflector(5.6, 11.9, { type:"water", cz:36,
-      deep:0x1d4e63, tint:0xcfe8f2, normal:new THREE.Vector3(0,1,0) });
-    water.rotation.x = -Math.PI/2; water.position.set(-8.2, 0.055, 36); water.renderOrder = 3;
-    decorGroup.add(water);
-    var quayCaust = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 11.9),
-      makeCausticsMat({ additive:true, light:0x9fd8e8, scale:1.0, strength:.34 }));
-    quayCaust.rotation.x = -Math.PI/2; quayCaust.position.set(-3.9, 0.05, 36);
-    quayCaust.renderOrder = 4; decorGroup.add(quayCaust);
-    var wallCaust = new THREE.Mesh(new THREE.PlaneGeometry(11.9, 2.0),
-      makeCausticsMat({ additive:true, light:0x8fd0e8, scale:1.3, strength:.30, doubleSide:true }));
-    wallCaust.position.set(-11.9, 1.05, 36); wallCaust.rotation.y = Math.PI/2;
-    wallCaust.renderOrder = 4; decorGroup.add(wallCaust);
-    box(0.35, 0.22, 11.9, std(0x9a8a72,.9), -5.25, 0.11, 36, decorGroup);
-    var gondolaMat = std(0x14151c,.38,{ rim:.5 });
-    box(0.95, 0.32, 4.8, gondolaMat, -8.2, 0.22, 36, decorGroup);
-    box(0.2, 0.5, 0.9, gondolaMat, -8.2, 0.45, 33.9, decorGroup);
-    box(0.2, 0.5, 0.9, gondolaMat, -8.2, 0.45, 38.1, decorGroup);
-    box(0.7, 0.18, 1.6, std(0x7a1f24,.6,{rim:.3}), -8.2, 0.42, 36, decorGroup);
-    obstacles.push({ x:-8.2, z:36, r:2.7 }); /* la góndola no se atraviesa */
-    [31.5, 40.5].forEach(function(z){
-      var post = new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,2.6,8), std(0x2b2b30,.5));
-      post.position.set(-4.6, 1.3, z); decorGroup.add(post);
-      var lampBall = new THREE.Mesh(new THREE.SphereGeometry(0.17,12,10),
-        new THREE.MeshStandardMaterial({ color:0xffe2ae, emissive:0xffbe78, emissiveIntensity:1.1 }));
-      lampBall.position.set(-4.6, 2.75, z); decorGroup.add(lampBall);
-      addGlow(-4.6, 2.75, z, 1.25, 1.5, 1.05, 0.55, 0.5);
-    });
+  })();
 
-    /* PARÍS: mesitas de café y una Torre Eiffel en miniatura */
-    [[5.5,45.5],[-5.5,50.5]].forEach(function(tp){
-      var top = new THREE.Mesh(new THREE.CylinderGeometry(0.58,0.58,0.07,18), std(0xf0e8da,.35,{rim:.4}));
-      top.position.set(tp[0], 0.78, tp[1]); top.castShadow = true; decorGroup.add(top);
-      var stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.07,0.76,8), std(0x2b2b30,.5));
-      stem.position.set(tp[0], 0.39, tp[1]); decorGroup.add(stem);
-      box(0.45, 0.5, 0.45, chairMat, tp[0] + 0.95, 0.25, tp[1], decorGroup);
-      obstacles.push({ x:tp[0], z:tp[1], r:1.15 });
-    });
-    var ped = new THREE.Mesh(new THREE.CylinderGeometry(0.85,0.95,0.5,16), std(0x8a7a5e,.8));
-    ped.position.set(-6, 0.25, 48); decorGroup.add(ped);
-    var iron = std(0x3a3f46, .45, { metalness:.55, roughness:.45, rim:.5 });
-    var t1 = new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.62,1.05,4), iron);
-    t1.position.set(-6, 1.02, 48); t1.rotation.y = Math.PI/4; decorGroup.add(t1);
-    var t2 = new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.3,0.85,4), iron);
-    t2.position.set(-6, 1.95, 48); t2.rotation.y = Math.PI/4; decorGroup.add(t2);
-    var spire = new THREE.Mesh(new THREE.ConeGeometry(0.09,0.55,8), iron);
-    spire.position.set(-6, 2.62, 48); decorGroup.add(spire);
-    addContactAO(-6, 48, 2.6, 2.6, 0.85);
-    addGlow(-6, 2.95, 48, 0.9, 1.5, 1.15, 0.6, 0.55); /* faro de la torre */
-    obstacles.push({ x:-6, z:48, r:1.5 });
 
-    /* NUEVA YORK: un taxi amarillo esperando en la calle */
-    var taxi = new THREE.Group(); taxi.position.set(5.5, 0, -48); taxi.rotation.y = 0.12; decorGroup.add(taxi);
-    var taxiPaint = new THREE.MeshPhysicalMaterial({ color:0xe8b13a, roughness:.32, metalness:.05,
-      clearcoat:.7, clearcoatRoughness:.25, roughnessMap: cloneTex(genRough, 3, 3),
-      normalMap: cloneTex(genNormal, 3, 3), normalScale: new THREE.Vector2(0.15, 0.15) });
-    enhanceMaterial(taxiPaint, { rim:.45 });
-    var tbody = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.55, 4.3), taxiPaint);
-    tbody.position.y = 0.58; tbody.castShadow = true; taxi.add(tbody);
-    var tcabin = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.52, 2.1),
-      std(0x22262e,.18,{ metalness:.4, rim:.65 }));
-    tcabin.position.y = 1.1; taxi.add(tcabin);
-    [[-0.8,-1.45],[0.8,-1.45],[-0.8,1.45],[0.8,1.45]].forEach(function(w){
-      var wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.3,0.18,14), std(0x101114,.6));
-      wheel.rotation.z = Math.PI/2; wheel.position.set(w[0], 0.3, w[1]); taxi.add(wheel);
+
+  /* =====================================================================
+     DESTINOS ABIERTOS — París, Venecia, Galápagos y Nueva York
+     Cada uno es un espacio abierto lejos del salón: cielo propio, un
+     monumento ENORME al frente (lo primero que ves al llegar), agua o
+     plaza delante y un punto propio para dejar el recuerdo. Nada de
+     pasillos con distinto piso ni monumentos en miniatura.
+     Viven en destGroup, siempre visibles: ni el modo Suave los apaga.
+     ===================================================================== */
+  var destGroup = new THREE.Group(); scene.add(destGroup);
+  var destGroups = {};
+  function beginDest(place){
+    destGroup = new THREE.Group();
+    destGroup.visible = false; /* solo se dibuja el destino donde estás */
+    destGroups[place] = destGroup;
+    scene.add(destGroup);
+  }
+  var destAnim = []; /* animaciones vivas por destino: barcaza, ola, pájaros… */
+  var DM = {
+    stone: std(0xb8a888,.92), stoneLight: std(0xe6dcc4,.85), stoneDark: std(0x6e6258,.95),
+    iron: std(0x4a3428,.5,{ metalness:.45, roughness:.5, emissive:0x1c0d06, emissiveIntensity:.5 }),
+    black: std(0x17181d,.5), white: std(0xf3ede2,.8), cream: std(0xe8d9b8,.9),
+    wood: std(0x8a5a30,.85), trunk: std(0x5e4230,.95),
+    leaf: std(0x4f7a4a,.95), leafDark: std(0x38603e,.95), sage: std(0x7a9a6a,.95),
+    gold: std(0xd9a95c,.3,{ metalness:.8, roughness:.3 }),
+    red: std(0xa63a34,.7), patina: std(0x4fae94,.55,{ metalness:.25, roughness:.55 }),
+    rock: std(0x3c3c38,.98), sand: null
+  };
+  function dbox(w,h,d,mat,x,y,z,parent,cast){
+    var m = box(w,h,d,mat,x,y,z,parent||destGroup); m.castShadow = !!cast; return m;
+  }
+  function dcyl(rt,rb,h,mat,x,y,z,parent,seg){
+    var m = new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg||14), mat);
+    m.position.set(x,y,z); (parent||destGroup).add(m); return m;
+  }
+  function dsph(r,mat,x,y,z,parent,sx,sy,sz){
+    var m = new THREE.Mesh(new THREE.SphereGeometry(r,18,13), mat);
+    m.position.set(x,y,z); m.scale.set(sx||1,sy||1,sz||1); (parent||destGroup).add(m); return m;
+  }
+  function dplane(w,h,mat,x,y,z,rx,ry,parent){
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(w,h), mat);
+    m.position.set(x,y,z); m.rotation.x = rx||0; m.rotation.y = ry||0;
+    m.receiveShadow = true; (parent||destGroup).add(m); return m;
+  }
+  function beam(x1,y1,z1,x2,y2,z2,r,mat,parent){
+    var a = new THREE.Vector3(x1,y1,z1), b = new THREE.Vector3(x2,y2,z2);
+    var len = a.distanceTo(b);
+    var m = new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,8), mat);
+    m.position.copy(a).add(b).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), b.sub(a).normalize());
+    (parent||destGroup).add(m); return m;
+  }
+  function canvasTex(w,h,fn){
+    var c = makeCanvas(w,h); fn(c.getContext("2d"), w, h);
+    var t = new THREE.CanvasTexture(c);
+    if(THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = maxAniso; return t;
+  }
+  function skyPlane(cx, painter){
+    var tex = canvasTex(1024,320,painter);
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(176,55),
+      new THREE.MeshBasicMaterial({ map:tex, fog:false }));
+    m.position.set(cx,20,-52); destGroup.add(m); return m;
+  }
+  function skyGrad(g,w,h,stops,sunX,sunY,sunR,sunColor,cloudColor){
+    var gr = g.createLinearGradient(0,0,0,h);
+    stops.forEach(function(st){ gr.addColorStop(st[0],st[1]); });
+    g.fillStyle = gr; g.fillRect(0,0,w,h);
+    if(sunR){ g.fillStyle = sunColor; g.beginPath(); g.arc(sunX,sunY,sunR,0,Math.PI*2); g.fill();
+      g.fillStyle = "rgba(255,240,200,.35)"; g.beginPath(); g.arc(sunX,sunY,sunR*1.9,0,Math.PI*2); g.fill(); }
+    g.fillStyle = cloudColor;
+    [[150,56,72],[420,40,88],[720,68,78],[920,44,64],[300,96,54],[620,104,60]].forEach(function(cl){
+      g.beginPath(); g.ellipse(cl[0],cl[1],cl[2],cl[2]*0.22,0,0,Math.PI*2); g.fill();
+      g.beginPath(); g.ellipse(cl[0]+cl[2]*0.4,cl[1]+10,cl[2]*0.7,cl[2]*0.18,0,0,Math.PI*2); g.fill();
     });
-    addContactAO(5.5, -48, 3.2, 5.6, 0.9);
-    /* Marcas viales sobre el asfalto procedural */
-    for(var mz = -53; mz <= -43; mz += 2.2)
-      box(0.16, 0.015, 1.2, std(0xf2c94c,.7,{noMaps:true}), 1.8, 0.035, mz, decorGroup);
-    for(var mx = -4.5; mx <= 0.5; mx += 1.25)
-      box(0.75, 0.015, 2.6, std(0xe8e8e8,.8,{noMaps:true}), mx, 0.035, -42.6, decorGroup);
-    obstacles.push({ x:5.5, z:-48, r:2.3 });
+  }
+  function facadeTex(base, winColor, arched, litRatio, seed, cols, rows){
+    cols = cols || 4; rows = rows || 6;
+    return canvasTex(256,384,function(g,w,h){
+      g.fillStyle = base; g.fillRect(0,0,w,h);
+      var rnd = seededRand(seed||7);
+      for(var i=0;i<500;i++){ g.fillStyle = "rgba(0,0,0,"+(rnd()*0.06)+")"; g.fillRect(rnd()*w,rnd()*h,3,3); }
+      var cw = w/cols, ch = h/rows, ww = cw*0.48, wh = ch*0.62;
+      for(var r=0;r<rows;r++) for(var c=0;c<cols;c++){
+        var x = c*cw + (cw-ww)/2, y = r*ch + (ch-wh)/2;
+        g.fillStyle = "rgba(255,255,255,.55)"; g.fillRect(x-2,y-2,ww+4,wh+4);
+        g.fillStyle = rnd() < (litRatio||0) ? "#ffd98a" : winColor;
+        if(arched){ g.beginPath(); g.moveTo(x,y+wh); g.lineTo(x,y+ww/2); g.arc(x+ww/2,y+ww/2,ww/2,Math.PI,0); g.lineTo(x+ww,y+wh); g.closePath(); g.fill(); }
+        else g.fillRect(x,y,ww,wh);
+        g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(x+ww/2-1,y,2,wh);
+      }
+      g.fillStyle = "rgba(0,0,0,.18)"; g.fillRect(0,h-14,w,14);
+    });
+  }
+  function building(x,z,w,h,d,base,face,opts){
+    opts = opts||{};
+    var grp = new THREE.Group(); grp.position.set(x,0,z); destGroup.add(grp);
+    dbox(w,h,d,std(new THREE.Color(base).multiplyScalar(0.82).getHex(),.92),0,h/2,0,grp);
+    var cols = Math.max(3, Math.round(w/1.7)), rows = Math.max(4, Math.round(h/2.3));
+    var tex = facadeTex(base, opts.win||"#2e3a44", opts.arched, opts.lit||0, opts.seed||((x*13+z*7)|0), cols, rows);
+    var fmat = new THREE.MeshStandardMaterial({ map:tex, roughness:.9,
+      emissive:0xffffff, emissiveMap:tex, emissiveIntensity:opts.lit?0.42:0.04 });
+    if(face === "left" || face === "right"){
+      dplane(d,h,fmat,(face==="left"?-1:1)*(w/2+0.03),h/2,0,0,(face==="left"?-1:1)*Math.PI/2,grp);
+      dplane(w,h,fmat,0,h/2,d/2+0.03,0,0,grp); /* esquina terminada, sin pared lisa */
+    }
+    else dplane(w,h,fmat,0,h/2,d/2+0.03,0,0,grp);
+    if(opts.roof) dbox(w*0.92,opts.roofH||1.4,d*0.92,std(opts.roof,.9),0,h+(opts.roofH||1.4)/2,0,grp);
+    return grp;
+  }
+  function tree(x,z,scale,leafMat,parent){
+    var grp = new THREE.Group(); grp.position.set(x,0,z); grp.scale.setScalar(scale||1);
+    (parent||destGroup).add(grp);
+    dcyl(0.14,0.22,1.9,DM.trunk,0,0.95,0,grp,10);
+    dsph(1.05,leafMat||DM.leaf,0,2.7,0,grp);
+    dsph(0.78,leafMat||DM.leaf,-0.7,2.25,0.25,grp);
+    dsph(0.72,DM.leafDark,0.68,2.35,-0.2,grp);
+    return grp;
+  }
+  function lampPost(x,z,parent){
+    var grp = new THREE.Group(); grp.position.set(x,0,z); (parent||destGroup).add(grp);
+    dcyl(0.05,0.08,3.1,DM.black,0,1.55,0,grp,8);
+    dsph(0.19,new THREE.MeshStandardMaterial({ color:0xffe2ae, emissive:0xffbe78, emissiveIntensity:1.5 }),0,3.25,0,grp);
+    dcyl(0.02,0.26,0.22,DM.black,0,3.48,0,grp,10);
+    obstacles.push({ x:x, z:z, r:0.55 });
+    return grp;
+  }
+  function railing(cx,z,width,mat){
+    var grp = new THREE.Group(); destGroup.add(grp);
+    [-0,0].forEach(function(){});
+    beam(cx-width/2,1.12,z,cx+width/2,1.12,z,0.045,mat||DM.black,grp);
+    beam(cx-width/2,0.62,z,cx+width/2,0.62,z,0.03,mat||DM.black,grp);
+    for(var x=-width/2;x<=width/2;x+=2) dcyl(0.035,0.035,1.12,mat||DM.black,cx+x,0.56,z,grp,6);
+    return grp;
+  }
+  function gondola(x,z,ry){
+    var grp = new THREE.Group(); grp.position.set(x,0.12,z); grp.rotation.y = ry; destGroup.add(grp);
+    var hull = dbox(0.95,0.34,5.6,DM.black,0,0.18,0,grp,true);
+    hull.scale.x = 1;
+    var bow = dbox(0.5,0.55,1.3,DM.black,0,0.42,-3.1,grp); bow.rotation.x = -0.45;
+    var stern = dbox(0.5,0.55,1.3,DM.black,0,0.42,3.1,grp); stern.rotation.x = 0.45;
+    dbox(0.66,0.22,1.7,DM.red,0,0.42,0.2,grp);
+    dbox(0.1,0.5,0.5,std(0xc9ccd2,.3,{metalness:.8,roughness:.3}),0,0.72,-3.55,grp); /* ferro */
+    /* gondolero de pie con remo */
+    dcyl(0.16,0.2,0.85,std(0xf3ede2,.85),0,0.95,2.2,grp,10);
+    dsph(0.17,std(0xf2c79b,.65),0,1.58,2.2,grp);
+    dcyl(0.24,0.26,0.07,std(0xd9b96a,.85),0,1.72,2.2,grp,12);
+    beam(0.15,1.25,2.2,0.75,0.25,3.6,0.035,DM.wood,grp);
+    destAnim.push({ place:"venecia", fn:function(t){
+      grp.position.y = 0.12 + Math.sin(t*1.3 + x)*0.05;
+      grp.rotation.z = Math.sin(t*1.1 + z)*0.025;
+    }});
+    return grp;
+  }
+  function tortoise(x,z,scale,ry){
+    var grp = new THREE.Group(); grp.position.set(x,0,z); grp.rotation.y = ry; grp.scale.setScalar(scale);
+    destGroup.add(grp);
+    var shellMat = std(0x5a6e46,.85);
+    var shell = dsph(1.15,shellMat,0,0.72,0,grp,1,0.62,1.25); shell.castShadow = true;
+    /* placas del caparazón */
+    [[0,1.32,0],[ -0.5,1.18,0.5],[0.5,1.18,0.5],[-0.5,1.18,-0.55],[0.5,1.18,-0.55],[0,1.22,0.85],[0,1.22,-0.9]].forEach(function(p){
+      dsph(0.34,std(0x6e8452,.9),p[0],p[1],p[2],grp,1,0.45,1);
+    });
+    dsph(0.34,std(0x7a8a5e,.85),0,0.62,1.62,grp,0.9,0.85,1.15); /* cabeza */
+    dsph(0.055,DM.black,-0.14,0.74,1.92,grp); dsph(0.055,DM.black,0.14,0.74,1.92,grp);
+    [[-0.78,0.82],[0.78,0.82],[-0.78,-0.85],[0.78,-0.85]].forEach(function(p){
+      dcyl(0.24,0.3,0.62,std(0x6e7d54,.9),p[0],0.31,p[1],grp,10);
+    });
+    var tail = new THREE.Mesh(new THREE.ConeGeometry(0.16,0.5,8), std(0x6e7d54,.9));
+    tail.position.set(0,0.5,-1.55); tail.rotation.x = Math.PI/2.3; grp.add(tail);
+    obstacles.push({ x:x, z:z, r:1.7*scale });
+    addContactAO(x,z,3.6*scale,4.4*scale,0.55);
+    return grp;
+  }
+
+  /* ---------- PARÍS: puente sobre el Sena, Torre Eiffel enorme ---------- */
+  (function buildParis(){
+    beginDest("paris");
+    var cx = DEST_X.paris;
+    skyPlane(cx,function(g,w,h){
+      skyGrad(g,w,h,[[0,"#3b2a5e"],[0.45,"#9e4a63"],[0.75,"#e8705a"],[1,"#f7b267"]],
+        770,250,44,"#ffd98a","rgba(255,190,170,.5)");
+      g.fillStyle = "#33203a";
+      var rnd = seededRand(4), x = 0;
+      while(x < w){ var bw = 60+rnd()*90, bh = 40+rnd()*55;
+        g.fillRect(x,h-bh,bw,bh); g.fillRect(x+bw*0.3,h-bh-16,10,16); x += bw+8; }
+    });
+    /* puente / paseo donde caminas, Sena y orilla con césped */
+    var deckMat = new THREE.MeshStandardMaterial({ color:0xcbb59a, roughness:.95,
+      map:cloneTex(stoneAlbedo,18,9), normalMap:cloneTex(stoneNormal,18,9),
+      roughnessMap:cloneTex(stoneRough,18,9), aoMap:cloneTex(stoneAO,18,9) });
+    dplane(52,26,deckMat,cx,0,6,-Math.PI/2);
+    var seine = makeReflector(110,13.5,{ type:"water", cz:0, place:"paris", deep:0x274b63, tint:0xf7c9a8, normal:new THREE.Vector3(0,1,0) });
+    seine.rotation.x = -Math.PI/2; seine.position.set(cx,0.03,-10.5); seine.renderOrder = 3; destGroup.add(seine);
+    dplane(110,32,std(0x4e7d46,.98),cx,-0.02,-33,-Math.PI/2); /* Champ de Mars */
+    dplane(7,30,deckMat,cx,0.01,-31,-Math.PI/2);               /* camino a la torre */
+    dbox(52,0.5,0.7,DM.stone,cx,0.25,-4.1);                     /* borde del puente */
+    railing(cx,-3.55,40);
+    /* candados de colores ya puestos en la baranda */
+    var lockColors = [0xd9a95c,0xc94a7a,0x4a7ac9,0xc94a32,0x8fb79e,0xe8e0d0];
+    var rndL = seededRand(9);
+    for(var i=0;i<30;i++){
+      var lx = cx-18+rndL()*36;
+      if(Math.abs(Math.abs(lx-cx)-5) < 1.1) continue; /* hueco para tu candado */
+      dbox(0.17,0.21,0.06,std(lockColors[i%lockColors.length],.4,{metalness:.5,roughness:.4}),
+        lx,0.92+rndL()*0.14,-3.48);
+    }
+    /* edificios Haussmann a ambos lados de la torre */
+    [[-33,9],[-24,11],[24,10],[33,8.5]].forEach(function(b,i){
+      building(cx+b[0],-19,8.5,b[1],7,"#e3d3ae","front",{ roof:0x5e6478, roofH:1.7, lit:0.35, seed:20+i });
+    });
+    for(var tx=-17;tx<=17;tx+=5.7){ if(Math.abs(tx)>4) tree(cx+tx,-16.8,1.25); }
+    lampPost(cx-8.5,-2.2); lampPost(cx+8.5,-2.2); lampPost(cx-11,9); lampPost(cx+11,9);
+    /* mesitas de café con sombrilla */
+    [[-11,4.5],[11,4.5],[-12.5,12],[12.5,12]].forEach(function(tp,i){
+      dcyl(0.62,0.62,0.07,DM.white,cx+tp[0],0.78,tp[1],destGroup,18);
+      dcyl(0.05,0.07,0.76,DM.black,cx+tp[0],0.39,tp[1],destGroup,8);
+      var umb = new THREE.Mesh(new THREE.ConeGeometry(1.35,0.55,10), i%2?DM.red:DM.cream);
+      umb.position.set(cx+tp[0],2.15,tp[1]); umb.castShadow = true; destGroup.add(umb);
+      dcyl(0.035,0.035,1.5,DM.wood,cx+tp[0],1.45,tp[1],destGroup,8);
+      dbox(0.48,0.5,0.48,DM.wood,cx+tp[0]+0.95,0.25,tp[1],destGroup,true);
+      obstacles.push({ x:cx+tp[0], z:tp[1], r:1.25 });
+      addContactAO(cx+tp[0],tp[1],3.2,3.2,0.5);
+    });
+    /* jardineras y bancas del puente */
+    [[-14.5,2],[14.5,2],[-14.5,14],[14.5,14]].forEach(function(p){
+      dbox(2.6,0.65,1.1,DM.stoneDark,cx+p[0],0.33,p[1],destGroup,true);
+      dsph(0.85,DM.leaf,cx+p[0]-0.7,0.95,p[1],destGroup,1.1,0.75,0.8);
+      dsph(0.85,DM.leafDark,cx+p[0]+0.7,0.95,p[1],destGroup,1.1,0.75,0.8);
+      obstacles.push({ x:cx+p[0], z:p[1], r:1.5 });
+    });
+    [[-7,13.5],[7,13.5]].forEach(function(p){
+      dbox(2.4,0.14,0.7,DM.wood,cx+p[0],0.55,p[1],destGroup,true);
+      dbox(2.4,0.55,0.1,DM.wood,cx+p[0],1.0,p[1]+0.32,destGroup,true);
+      obstacles.push({ x:cx+p[0], z:p[1], r:1.3 });
+    });
+    /* barcaza que cruza el Sena */
+    var barge = new THREE.Group(); barge.position.set(cx,0,-10.5); destGroup.add(barge);
+    dbox(8.5,0.85,2.6,std(0x2e3a44,.7),0,0.42,0,barge);
+    dbox(5.6,1.05,2.1,DM.cream,-0.6,1.35,0,barge);
+    dbox(6.1,0.2,2.4,std(0x6e3a2e,.8),-0.6,1.98,0,barge);
+    var bargeWin = new THREE.Mesh(new THREE.PlaneGeometry(5.8,0.7),
+      new THREE.MeshStandardMaterial({ color:0xffd98a, emissive:0xffbe5e, emissiveIntensity:1.2 }));
+    bargeWin.position.set(-0.6,1.4,1.07); barge.add(bargeWin);
+    destAnim.push({ place:"paris", fn:function(t){
+      barge.position.x = cx + Math.sin(t*0.055)*24;
+      barge.rotation.y = Math.cos(t*0.055) > 0 ? 0 : Math.PI;
+      barge.position.y = Math.sin(t*1.2)*0.04;
+    }});
+    /* LA TORRE EIFFEL — 27 m, al frente, imposible de confundir */
+    var tz = -27, iron = DM.iron;
+    var legBase = [[-5.6,-22.4],[5.6,-22.4],[-5.6,-31.6],[5.6,-31.6]];
+    var legMid  = [[-2.7,-24.6],[2.7,-24.6],[-2.7,-29.4],[2.7,-29.4]];
+    var legTop  = [[-1.15,-25.9],[1.15,-25.9],[-1.15,-28.1],[1.15,-28.1]];
+    var legTip  = [[-0.38,-26.6],[0.38,-26.6],[-0.38,-27.4],[0.38,-27.4]];
+    function lerpPt(a,b,t){ return [cx+a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t]; }
+    for(var li=0;li<4;li++){
+      beam(cx+legBase[li][0],0,legBase[li][1],cx+legMid[li][0],8.5,legMid[li][1],0.34,iron);
+      beam(cx+legMid[li][0],8.5,legMid[li][1],cx+legTop[li][0],17.5,legTop[li][1],0.24,iron);
+      beam(cx+legTop[li][0],17.5,legTop[li][1],cx+legTip[li][0],24,legTip[li][1],0.15,iron);
+      dbox(1.7,0.8,1.7,DM.stoneDark,cx+legBase[li][0],0.4,legBase[li][1]);
+    }
+    /* anillos y cruces de celosía entre las patas */
+    [[legBase,legMid,0,8.5],[legMid,legTop,8.5,17.5]].forEach(function(seg){
+      [0.25,0.5,0.75].forEach(function(t){
+        var y = seg[2]+(seg[3]-seg[2])*t, pts = [];
+        for(var k=0;k<4;k++) pts.push(lerpPt(seg[0][k],seg[1][k],t));
+        beam(pts[0][0],y,pts[0][1],pts[1][0],y,pts[1][1],0.09,iron);
+        beam(pts[2][0],y,pts[2][1],pts[3][0],y,pts[3][1],0.09,iron);
+        beam(pts[0][0],y,pts[0][1],pts[2][0],y,pts[2][1],0.09,iron);
+        beam(pts[1][0],y,pts[1][1],pts[3][0],y,pts[3][1],0.09,iron);
+      });
+      var a0 = lerpPt(seg[0][0],seg[1][0],0), a1 = lerpPt(seg[0][1],seg[1][1],1);
+      var b0 = lerpPt(seg[0][1],seg[1][1],0), b1 = lerpPt(seg[0][0],seg[1][0],1);
+      beam(a0[0],seg[2],a0[1],a1[0],seg[3],a1[1],0.07,iron);
+      beam(b0[0],seg[2],b0[1],b1[0],seg[3],b1[1],0.07,iron);
+    });
+    var arch = new THREE.Mesh(new THREE.TorusGeometry(4.7,0.34,10,28,Math.PI), iron);
+    arch.position.set(cx,0.3,-22.35); destGroup.add(arch);
+    dbox(6.6,0.55,6.6,iron,cx,8.5,tz);          /* primera planta */
+    dbox(3.4,0.45,3.4,iron,cx,17.5,tz);         /* segunda planta */
+    dbox(1.5,0.9,1.5,iron,cx,24.2,tz);          /* cima */
+    dcyl(0.05,0.09,3.2,iron,cx,26.2,tz,destGroup,8);
+    var beaconMat = new THREE.MeshStandardMaterial({ color:0xffe2ae, emissive:0xffbe5e, emissiveIntensity:2.2 });
+    dsph(0.24,beaconMat,cx,27.9,tz);
+    /* lucecitas doradas de la torre al atardecer */
+    var sparkMat = new THREE.MeshStandardMaterial({ color:0xffd98a, emissive:0xffbe5e, emissiveIntensity:1.6 });
+    for(var si=0;si<26;si++){
+      var st = si/25, sp = lerpPt([-5.6,-22.4],[-0.38,-26.6],st), sp2 = lerpPt([5.6,-22.4],[0.38,-26.6],st);
+      var sy = st*24;
+      dsph(0.09,sparkMat,sp[0],sy,sp[1]); dsph(0.09,sparkMat,sp2[0],sy,sp2[1]);
+    }
+    destAnim.push({ place:"paris", fn:function(t){
+      sparkMat.emissiveIntensity = 1.25 + Math.sin(t*3.2)*0.65;
+      beaconMat.emissiveIntensity = 1.6 + Math.sin(t*2.1)*1.1;
+    }});
+  })();
+
+  /* ---------- VENECIA: muelle, canal, Rialto y góndolas ---------- */
+  (function buildVenice(){
+    beginDest("venecia");
+    var cx = DEST_X.venecia;
+    skyPlane(cx,function(g,w,h){
+      skyGrad(g,w,h,[[0,"#3f8fc4"],[0.6,"#8fc6e2"],[1,"#f2d9ae"]],
+        150,80,36,"#fff3b8","rgba(255,255,255,.75)");
+      g.fillStyle = "rgba(90,110,130,.55)";
+      g.beginPath(); g.arc(180,h-58,52,Math.PI,0); g.fill();      /* cúpula lejana */
+      g.fillRect(120,h-58,120,58); g.fillRect(872,h-150,26,150);
+      g.beginPath(); g.moveTo(866,h-150); g.lineTo(885,h-196); g.lineTo(904,h-150); g.fill();
+    });
+    var quayMat = new THREE.MeshStandardMaterial({ color:0xd8c2a2, roughness:.95,
+      map:cloneTex(stoneAlbedo,20,4), normalMap:cloneTex(stoneNormal,20,4),
+      roughnessMap:cloneTex(stoneRough,20,4), aoMap:cloneTex(stoneAO,20,4) });
+    dplane(56,12,quayMat,cx,0,13.5,-Math.PI/2);                    /* muelle donde caminas */
+    var canal = makeReflector(110,26,{ type:"water", cz:0, place:"venecia", deep:0x1d5e63, tint:0xd8f0e8, normal:new THREE.Vector3(0,1,0) });
+    canal.rotation.x = -Math.PI/2; canal.position.set(cx,0.03,-4.5); canal.renderOrder = 3; destGroup.add(canal);
+    dbox(56,0.55,0.8,DM.stone,cx,0.1,7.9);                         /* borde del muelle */
+    /* palazzi de colores a ambos lados del canal y al fondo */
+    var palazzi = ["#c97a52","#e0a56a","#b85c48","#d9b98a","#a86a72","#c98a5e"];
+    dplane(80,5,quayMat,cx,-0.01,-18.5,-Math.PI/2);              /* muelle del fondo */
+    [-8,1.5].forEach(function(z,i){
+      building(cx-16.5,z,7,10.5+i*1.5,9,palazzi[i],"right",{ arched:true, lit:0.18, seed:40+i });
+      building(cx+16.5,z-2,7,11.5-i,9,palazzi[i+2],"left",{ arched:true, lit:0.18, seed:50+i });
+    });
+    [[-23,12],[-14.5,10],[14.5,11],[23,13]].forEach(function(b,i){
+      building(cx+b[0],-19,8.5,b[1],7,palazzi[(i+1)%palazzi.length],"front",{ arched:true, lit:0.22, seed:60+i });
+    });
+    /* cúpula de la Salute a la izquierda */
+    dcyl(3.4,3.8,4.5,DM.cream,cx-21,2.25,-24,destGroup,16);
+    dsph(3.3,std(0x5e8a7e,.7),cx-21,5.6,-24,destGroup,1,0.95,1);
+    dcyl(0.12,0.5,2.4,DM.cream,cx-21,9.6,-24,destGroup,10);
+    /* campanile de San Marcos a la derecha */
+    dbox(3.6,21,3.6,std(0xa6503c,.92),cx+20.5,10.5,-23);
+    dbox(4.4,3.6,4.4,DM.white,cx+20.5,22.8,-23);
+    var spire = new THREE.Mesh(new THREE.ConeGeometry(3.1,4.6,4), std(0x3f7a6a,.7));
+    spire.position.set(cx+20.5,26.9,-23); spire.rotation.y = Math.PI/4; destGroup.add(spire);
+    dsph(0.32,DM.gold,cx+20.5,29.5,-23);
+    /* PUENTE DE RIALTO: arco blanco con escalones y templete */
+    var rialto = new THREE.Group(); rialto.position.set(cx,0,-13.5); destGroup.add(rialto);
+    var archR = new THREE.Mesh(new THREE.TorusGeometry(8.6,1.25,10,30,Math.PI), DM.stone);
+    archR.position.y = 0.2; archR.scale.y = 0.52; rialto.add(archR);
+    for(var ri=-10;ri<=10;ri+=2){
+      var ry2 = 4.35 - ri*ri*0.02;
+      dbox(2.15,0.55,4.8,DM.stoneLight,ri,ry2,0,rialto);
+      dcyl(0.05,0.05,0.85,DM.stone,ri,ry2+0.68,2.25,rialto,6);
+      dcyl(0.05,0.05,0.85,DM.stone,ri,ry2+0.68,-2.25,rialto,6);
+    }
+    beam(-10,3.6,2.25,0,5.55,2.25,0.06,DM.stone,rialto);
+    beam(0,5.55,2.25,10,3.6,2.25,0.06,DM.stone,rialto);
+    [[-1.7,-1.5],[1.7,-1.5],[-1.7,1.5],[1.7,1.5]].forEach(function(p){
+      dcyl(0.16,0.19,2.5,DM.white,p[0],5.85,p[1],rialto,10);
+    });
+    dbox(4.6,0.4,4.2,DM.stoneLight,0,7.3,0,rialto);
+    var ped = new THREE.Mesh(new THREE.ConeGeometry(3.3,1.5,4), std(0x8a5a44,.85));
+    ped.position.set(0,8.25,0); ped.rotation.y = Math.PI/4; ped.scale.z = 0.72; rialto.add(ped);
+    var rialtoSign = new THREE.Mesh(new THREE.PlaneGeometry(3.6,0.62),
+      new THREE.MeshStandardMaterial({ map:canvasTex(512,96,function(g,w,h){
+        g.fillStyle = "#3d2b1d"; g.fillRect(0,0,w,h);
+        g.fillStyle = "#ffcf8f"; g.font = "600 52px Georgia, serif"; g.textAlign = "center";
+        g.fillText("RIALTO",w/2,64);
+      }), emissive:0xffffff, emissiveIntensity:0.35 }));
+    rialtoSign.material.emissiveMap = rialtoSign.material.map;
+    rialtoSign.position.set(0,6.55,2.32); rialto.add(rialtoSign);
+    /* góndolas y postes rayados */
+    gondola(cx-8.5,2.5,0.35); gondola(cx+7.5,-3.5,-0.3); gondola(cx+0.5,-8,0.12);
+    var stripeTex = canvasTex(64,256,function(g,w,h){
+      for(var y=0;y<h;y+=32){ g.fillStyle = (y/32)%2 ? "#f3ede2" : "#a63a34"; g.fillRect(0,y,w,32); }
+    });
+    stripeTex.wrapS = stripeTex.wrapT = THREE.RepeatWrapping;
+    [[-12.5,5],[12.5,3],[-13,-5],[13.5,-7]].forEach(function(p){
+      var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.11,2.9,10),
+        new THREE.MeshStandardMaterial({ map:stripeTex, roughness:.7 }));
+      pole.position.set(cx+p[0],1.15,p[1]); pole.rotation.z = 0.06; destGroup.add(pole);
+    });
+    /* postes con cadena en el borde del muelle */
+    for(var px=-16;px<=16;px+=4){
+      dcyl(0.07,0.09,0.95,DM.black,cx+px,0.48,8.35,destGroup,8);
+      dsph(0.1,DM.gold,cx+px,1.0,8.35);
+      if(px<16) beam(cx+px,0.92,8.35,cx+px+4,0.92,8.35,0.022,DM.black);
+    }
+    lampPost(cx-9.5,10.2); lampPost(cx+9.5,10.2); lampPost(cx-13,15.5); lampPost(cx+13,15.5);
+    /* barriles y cajas del muelle */
+    [[-12,12.5],[-11,13.4],[12.2,13]].forEach(function(p){
+      dcyl(0.42,0.42,0.95,DM.wood,cx+p[0],0.48,p[1],destGroup,12);
+      obstacles.push({ x:cx+p[0], z:p[1], r:0.8 });
+    });
+    dbox(1.1,1.1,1.1,DM.wood,cx+11,0.55,12,destGroup,true);
+    obstacles.push({ x:cx+11, z:12, r:1.0 });
+  })();
+
+  /* ---------- GALÁPAGOS: playa, tortugas gigantes y volcán ---------- */
+  (function buildGalapagos(){
+    beginDest("galapagos");
+    var cx = DEST_X.galapagos;
+    skyPlane(cx,function(g,w,h){
+      skyGrad(g,w,h,[[0,"#1f7fc0"],[0.6,"#5fb6dd"],[1,"#bfe8ea"]],
+        140,74,40,"#fff3b8","rgba(255,255,255,.85)");
+      g.fillStyle = "rgba(70,100,90,.5)";
+      g.beginPath(); g.moveTo(620,h); g.lineTo(790,h-120); g.lineTo(960,h); g.fill();
+      g.beginPath(); g.moveTo(0,h); g.lineTo(150,h-84); g.lineTo(320,h); g.fill();
+    });
+    var sandTex = canvasTex(256,256,function(g,w,h){
+      g.fillStyle = "#eed9a8"; g.fillRect(0,0,w,h);
+      var rnd = seededRand(31);
+      for(var i=0;i<2600;i++){ g.fillStyle = rnd()>0.5?"rgba(190,155,95,.5)":"rgba(255,246,220,.6)";
+        g.fillRect(rnd()*w,rnd()*h,2,2); }
+    });
+    sandTex.wrapS = sandTex.wrapT = THREE.RepeatWrapping; sandTex.repeat.set(10,4);
+    DM.sand = new THREE.MeshStandardMaterial({ map:sandTex, roughness:1 });
+    dplane(84,28,DM.sand,cx,0,5,-Math.PI/2);                       /* la playa */
+    var ocean = new THREE.Mesh(new THREE.PlaneGeometry(130,38),
+      makeCausticsMat({ base:0x1d8aa8, light:0xcdf6f2, scale:2.4, strength:.75 }));
+    ocean.rotation.x = -Math.PI/2; ocean.position.set(cx,0.04,-27); destGroup.add(ocean);
+    /* espuma y ola que sube a borrar lo escrito en la arena */
+    var foamMat = new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:.75, depthWrite:false });
+    var foams = [];
+    [-7.5,-9.5,-12].forEach(function(z,i){
+      var f = dplane(84,0.85,foamMat.clone(),cx,0.07+i*0.01,z,-Math.PI/2);
+      f.renderOrder = 4; foams.push({ mesh:f, z:z, ph:i*1.4 });
+    });
+    var wash = dplane(30,7,new THREE.MeshBasicMaterial({ color:0xeafcfa, transparent:true, opacity:0, depthWrite:false }),
+      cx,0.09,-4,-Math.PI/2);
+    wash.renderOrder = 5;
+    var sandWriting = new THREE.Mesh(new THREE.PlaneGeometry(9,2.4),
+      new THREE.MeshBasicMaterial({ transparent:true, depthWrite:false,
+        map:canvasTex(640,170,function(g,w,h){
+          g.clearRect(0,0,w,h);
+          g.fillStyle = "rgba(138,106,66,.92)"; g.textAlign = "center";
+          g.font = "italic 600 74px Georgia, serif";
+          g.fillText("tu recuerdo…", w/2, 108);
+        }) }));
+    sandWriting.rotation.x = -Math.PI/2; sandWriting.position.set(cx,0.05,3.6);
+    sandWriting.renderOrder = 3; destGroup.add(sandWriting);
+    destAnim.push({ place:"galapagos", fn:function(t){
+      foams.forEach(function(f){
+        f.mesh.position.z = f.z + Math.sin(t*0.55+f.ph)*1.15;
+        f.mesh.material.opacity = 0.45 + Math.sin(t*0.55+f.ph)*0.3;
+      });
+      var cyc = (t % 9) / 9;                       /* cada 9 s la ola sube y borra */
+      var up = cyc < 0.32 ? cyc/0.32 : cyc < 0.45 ? 1 : Math.max(0,1-(cyc-0.45)/0.3);
+      wash.position.z = -6.5 + up*9.5;
+      wash.material.opacity = up*0.55;
+      sandWriting.material.opacity = 1 - up*0.85;
+    }});
+    /* volcán e islotes */
+    var volcano = new THREE.Mesh(new THREE.ConeGeometry(17,15,26), std(0x4a4a42,.98));
+    volcano.position.set(cx-21,7.5,-38); destGroup.add(volcano);
+    dcyl(3.4,4.6,1.6,std(0x2e2e28,.98),cx-21,15.2,-38,destGroup,18);
+    dsph(11,std(0x527a5e,.98),cx+24,-2.5,-36,destGroup,1.25,0.62,1);
+    dsph(8,std(0x3f6a54,.98),cx+12,-2,-40,destGroup,1.3,0.6,1);
+    /* rocas volcánicas */
+    var rndR = seededRand(77);
+    for(var i=0;i<16;i++){
+      var side = i%2 ? 1 : -1;
+      var rx = cx + side*(13+rndR()*15), rz = -5+rndR()*20, rs = 0.7+rndR()*1.7;
+      var rock = new THREE.Mesh(new THREE.DodecahedronGeometry(rs,0), DM.rock);
+      rock.position.set(rx,rs*0.45,rz); rock.rotation.set(rndR()*3,rndR()*3,rndR()*3);
+      rock.castShadow = true; destGroup.add(rock);
+      if(rs>1.4) obstacles.push({ x:rx, z:rz, r:rs*1.15 });
+    }
+    /* TORTUGAS GIGANTES — las protagonistas */
+    tortoise(cx+8.5,6,1.75,-0.55);
+    tortoise(cx-8.5,4,1.35,0.75);
+    tortoise(cx-5.5,-3,0.95,2.6);
+    /* cactus y palo santo */
+    [[-14.5,9],[15.5,11],[-17,14]].forEach(function(p){
+      var cactus = new THREE.Group(); cactus.position.set(cx+p[0],0,p[1]); destGroup.add(cactus);
+      var cm = std(0x3f7a4a,.85);
+      dcyl(0.34,0.42,3.4,cm,0,1.7,0,cactus,12);
+      beam(0,2.1,0,-0.95,2.1,0,0.2,cm,cactus); dcyl(0.2,0.24,1.3,cm,-0.95,2.7,0,cactus,10);
+      beam(0,2.55,0,0.9,2.55,0,0.19,cm,cactus); dcyl(0.19,0.23,1.15,cm,0.9,3.1,0,cactus,10);
+      dsph(0.14,std(0xe79ab2,.7),0,3.5,0,cactus);
+      obstacles.push({ x:cx+p[0], z:p[1], r:0.9 });
+    });
+    var palo = new THREE.Group(); palo.position.set(cx+14,0,-0.5); destGroup.add(palo);
+    beam(0,0,0,0.3,2.6,0,0.2,std(0xb8b0a2,.95),palo);
+    beam(0.3,2.6,0,-1.3,3.9,0.3,0.09,std(0xb8b0a2,.95),palo);
+    beam(0.3,2.6,0,1.6,4.1,-0.3,0.09,std(0xb8b0a2,.95),palo);
+    beam(0.3,2.6,0,0.5,4.4,0.5,0.08,std(0xb8b0a2,.95),palo);
+    obstacles.push({ x:cx+14, z:-0.5, r:0.8 });
+    [[-13,12],[13.5,14],[-16,4],[17,5]].forEach(function(p){ dsph(0.95,DM.sage,cx+p[0],0.6,p[1],destGroup,1.25,0.7,1); });
+    /* lobo marino dormido e iguana sobre las rocas */
+    var lion = new THREE.Group(); lion.position.set(cx-13.5,0.85,-4); lion.rotation.y = 0.7; destGroup.add(lion);
+    var lionBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.42,1.15,6,12), std(0x7a6a58,.8));
+    lionBody.rotation.z = Math.PI/2; lionBody.position.y = 0.35; lion.add(lionBody);
+    dsph(0.3,std(0x8a7a66,.8),0.95,0.62,0,lion);
+    dsph(0.05,DM.black,1.2,0.7,0.12,lion); dsph(0.05,DM.black,1.2,0.7,-0.12,lion);
+    var iguana = new THREE.Group(); iguana.position.set(cx+12.5,1.0,-3.4); iguana.rotation.y = -0.9; destGroup.add(iguana);
+    var igBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.2,0.8,5,10), std(0x2e2e2a,.9));
+    igBody.rotation.z = Math.PI/2; igBody.position.y = 0.22; iguana.add(igBody);
+    dsph(0.19,std(0x3a3a34,.9),0.62,0.3,0,iguana);
+    var igTail = new THREE.Mesh(new THREE.ConeGeometry(0.13,1.0,8), std(0x2e2e2a,.9));
+    igTail.position.set(-0.85,0.16,0); igTail.rotation.z = Math.PI/2.15; iguana.add(igTail);
+    for(var sp=0;sp<6;sp++){
+      var spike = new THREE.Mesh(new THREE.ConeGeometry(0.05,0.2,6), DM.black);
+      spike.position.set(0.45-sp*0.18,0.46,0); iguana.add(spike);
+    }
+    /* piqueros que vuelan en círculo */
+    var birds = [];
+    for(var bi=0;bi<5;bi++){
+      var bird = new THREE.Group(); destGroup.add(bird);
+      var wingMat = std(0xf3ede2,.8,{ side:THREE.DoubleSide });
+      var wl = dplane(1.15,0.34,wingMat,-0.58,0,0,0,0,bird);
+      var wr = dplane(1.15,0.34,wingMat,0.58,0,0,0,0,bird);
+      dsph(0.14,wingMat,0,0,0.1,bird,0.8,0.8,1.7);
+      birds.push({ grp:bird, wl:wl, wr:wr, r:17+bi*3.2, h:15+bi*1.6, sp:0.14+bi*0.02, ph:bi*1.7 });
+    }
+    destAnim.push({ place:"galapagos", fn:function(t){
+      birds.forEach(function(b){
+        var a = t*b.sp + b.ph;
+        b.grp.position.set(cx+Math.cos(a)*b.r, b.h+Math.sin(t*0.7+b.ph)*1.1, -8+Math.sin(a)*b.r*0.55);
+        b.grp.rotation.y = -a;
+        var flap = Math.sin(t*6+b.ph)*0.55;
+        b.wl.rotation.z = flap; b.wr.rotation.z = -flap;
+      });
+    }});
+  })();
+
+  /* ---------- NUEVA YORK: Libertad, rascacielos y pantalla gigante ---------- */
+  (function buildNewYork(){
+    beginDest("nuevayork");
+    var cx = DEST_X.nuevayork;
+    skyPlane(cx,function(g,w,h){
+      skyGrad(g,w,h,[[0,"#232c52"],[0.55,"#6e4a72"],[1,"#e88a5e"]],
+        820,268,40,"#ffd98a","rgba(255,180,190,.4)");
+      g.fillStyle = "#171e38";
+      var rnd = seededRand(12), x = 0;
+      while(x < w){ var bw = 46+rnd()*70, bh = 90+rnd()*150;
+        g.fillRect(x,h-bh,bw,bh);
+        g.fillStyle = "#ffd98a";
+        for(var wy=h-bh+14;wy<h-16;wy+=24) for(var wx=x+9;wx<x+bw-12;wx+=20)
+          if(rnd()>0.5) g.fillRect(wx,wy,8,11);
+        g.fillStyle = "#171e38"; x += bw+7; }
+    });
+    var plazaMat = new THREE.MeshStandardMaterial({ color:0x9a948c, roughness:.92,
+      map:cloneTex(stoneAlbedo,20,9), normalMap:cloneTex(stoneNormal,20,9),
+      roughnessMap:cloneTex(stoneRough,20,9), aoMap:cloneTex(stoneAO,20,9) });
+    dplane(60,26,plazaMat,cx,0,6,-Math.PI/2);                      /* plaza */
+    var harbor = new THREE.Mesh(new THREE.PlaneGeometry(130,30),
+      makeCausticsMat({ base:0x274b63, light:0xf7c9a8, scale:2.2, strength:.6 }));
+    harbor.rotation.x = -Math.PI/2; harbor.position.set(cx,0.03,-20); destGroup.add(harbor);
+    dbox(60,0.5,0.8,DM.stoneDark,cx,0.22,-3.4);
+    railing(cx,-3.1,44,DM.stoneDark);
+    /* rascacielos con ventanas encendidas */
+    var towers = [[-34,17],[-26,24],[-18,15],[2,20],[10,27],[19,18],[27,23],[35,16]];
+    towers.forEach(function(tw,i){
+      building(cx+tw[0],-36,7.5,tw[1],7,["#2c3550","#38405e","#2a3048"][i%3],"front",
+        { win:"#1c2340", lit:0.62, seed:80+i });
+    });
+    /* Empire State y Chrysler */
+    building(cx+14,-38,8,30,8,"#4a4258","front",{ win:"#241e38", lit:0.6, seed:99 });
+    dbox(5.5,5,5.5,std(0x554a66,.85),cx+14,32.5,-38);
+    dcyl(0.09,0.3,5.5,std(0xffd98a,.4,{emissive:0xffbe5e,emissiveIntensity:.8}),cx+14,37.5,-38,destGroup,8);
+    building(cx-13,-38,7,24,7,"#3c4666","front",{ win:"#1c2340", lit:0.58, seed:97 });
+    var chrysler = new THREE.Mesh(new THREE.ConeGeometry(3.4,7,12), std(0x9ab8c9,.35,{metalness:.6,roughness:.35}));
+    chrysler.position.set(cx-13,27.5,-38); destGroup.add(chrysler);
+    dcyl(0.05,0.12,4,std(0xd8ecf2,.3,{metalness:.7,roughness:.3}),cx-13,32.5,-38,destGroup,8);
+    /* ESTATUA DE LA LIBERTAD sobre su isla */
+    var sx = cx-9, sz = -19;
+    var island = dcyl(7.5,8.6,1.1,DM.stoneDark,sx,0.55,sz,destGroup,22);
+    island.scale.z = 0.78;
+    dcyl(6.6,7.2,0.5,std(0x4e7d46,.98),sx,1.25,sz,destGroup,22).scale.z = 0.78;
+    dbox(4.8,0.9,4.8,DM.stone,sx,1.95,sz);
+    dbox(3.7,4.2,3.7,DM.cream,sx,4.5,sz);                            /* pedestal */
+    dbox(4.3,0.6,4.3,DM.stone,sx,6.9,sz);
+    var robe = dcyl(0.92,1.62,5.6,DM.patina,sx,10,sz,destGroup,16);
+    var torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.88,1.15,6,14), DM.patina);
+    torso.position.set(sx,13.6,sz); destGroup.add(torso);
+    var sash = dbox(0.55,2.6,0.18,DM.patina,sx+0.25,13.2,sz+0.82); sash.rotation.z = 0.6;
+    dsph(0.64,DM.patina,sx,15.35,sz);                               /* cabeza */
+    dcyl(0.68,0.72,0.34,DM.patina,sx,15.85,sz,destGroup,14);        /* corona */
+    for(var ci=0;ci<7;ci++){
+      var ca = (ci/6-0.5)*2.1;
+      var spike = new THREE.Mesh(new THREE.ConeGeometry(0.11,0.85,7), DM.patina);
+      spike.position.set(sx+Math.sin(ca)*0.78,16.35,sz+Math.cos(ca)*0.35);
+      spike.rotation.z = -Math.sin(ca)*0.65; destGroup.add(spike);
+    }
+    beam(sx+0.75,14.2,sz,sx+2.35,16.7,sz,0.3,DM.patina);            /* brazo en alto */
+    dcyl(0.14,0.2,0.75,DM.gold,sx+2.45,17.15,sz,destGroup,10);      /* antorcha */
+    var flameMat = new THREE.MeshStandardMaterial({ color:0xffc46b, emissive:0xff9d3c, emissiveIntensity:2.4 });
+    var flame = new THREE.Mesh(new THREE.ConeGeometry(0.34,1.05,12), flameMat);
+    flame.position.set(sx+2.45,18.05,sz); destGroup.add(flame);
+    beam(sx-0.75,14.1,sz,sx-1.65,12.4,sz+0.35,0.28,DM.patina);      /* brazo con la tabla */
+    var tablet = dbox(0.95,1.3,0.2,DM.patina,sx-1.8,12.5,sz+0.5); tablet.rotation.z = 0.25;
+    destAnim.push({ place:"nuevayork", fn:function(t){
+      flameMat.emissiveIntensity = 2.1 + Math.sin(t*7)*0.55;
+      flame.scale.y = 1 + Math.sin(t*9)*0.14;
+    }});
+    /* ferry que cruza la bahía */
+    var ferry = new THREE.Group(); ferry.position.set(cx+8,0,-13); destGroup.add(ferry);
+    dbox(7.5,1,2.6,std(0xe86a2e,.65),0,0.55,0,ferry);
+    dbox(5.6,1.5,2.1,DM.white,-0.2,1.8,0,ferry);
+    dbox(5.9,0.22,2.35,std(0x2e3a44,.8),-0.2,2.66,0,ferry);
+    destAnim.push({ place:"nuevayork", fn:function(t){
+      ferry.position.x = cx+6 + Math.sin(t*0.07)*17;
+      ferry.rotation.y = Math.cos(t*0.07) > 0 ? 0 : Math.PI;
+      ferry.position.y = Math.sin(t*1.4)*0.04;
+    }});
+    /* edificios-pantalla estilo Times Square a los lados de la plaza */
+    function screenTex(lines,bg,fg){
+      return canvasTex(512,640,function(g,w,h){
+        g.fillStyle = bg; g.fillRect(0,0,w,h);
+        g.textAlign = "center";
+        lines.forEach(function(ln,i){
+          g.fillStyle = ln[1]; g.font = "800 "+ln[2]+"px Georgia, serif";
+          g.fillText(ln[0],w/2,150+i*118);
+        });
+        g.fillStyle = fg;
+        for(var i=0;i<26;i++){ g.beginPath(); g.arc(30+i*18,36,6,0,Math.PI*2); g.fill();
+          g.beginPath(); g.arc(30+i*18,h-36,6,0,Math.PI*2); g.fill(); }
+      });
+    }
+    building(cx+18.5,-1,10,23,10,"#2c3550","front",{ win:"#1c2340", lit:0.5, seed:111 });
+    var bigScreen = new THREE.Mesh(new THREE.PlaneGeometry(8.4,10.5),
+      new THREE.MeshStandardMaterial({ emissive:0xffffff, emissiveIntensity:0.95, roughness:.4,
+        map:screenTex([["SUELTA","#ffffff",96],["★","#ffd98a",80],["Y SIGUE","#8fe8ff",84]],"#7a1f4e","#ffd98a") }));
+    bigScreen.material.emissiveMap = bigScreen.material.map;
+    bigScreen.position.set(cx+18.5,13.5,4.06); destGroup.add(bigScreen);
+    building(cx-19,1,9,17,9,"#38405e","front",{ win:"#1c2340", lit:0.5, seed:113 });
+    var sideScreen = new THREE.Mesh(new THREE.PlaneGeometry(7.4,8.6),
+      new THREE.MeshStandardMaterial({ emissive:0xffffff, emissiveIntensity:0.9, roughness:.4,
+        map:screenTex([["NUEVA","#ffffff",88],["YORK","#ffd98a",104],["♥","#ff8ab0",90]],"#1d4e63","#8fe8ff") }));
+    sideScreen.material.emissiveMap = sideScreen.material.map;
+    sideScreen.position.set(cx-19,10.5,5.56); destGroup.add(sideScreen);
+    /* TU pantalla gigante sobre la plaza: ahí va tu recuerdo */
+    dcyl(0.16,0.2,4.6,DM.black,cx+1.2,2.3,-3.6,destGroup,10);
+    dcyl(0.16,0.2,4.6,DM.black,cx+8.8,2.3,-3.6,destGroup,10);
+    dbox(9.6,3.9,0.35,DM.black,cx+5,5.6,-3.75);
+    var yourScreen = new THREE.Mesh(new THREE.PlaneGeometry(9.1,3.45),
+      new THREE.MeshStandardMaterial({ emissive:0xffffff, emissiveIntensity:1.0, roughness:.4,
+        map:canvasTex(1024,392,function(g,w,h){
+          var gr = g.createLinearGradient(0,0,w,h);
+          gr.addColorStop(0,"#5d2a7e"); gr.addColorStop(0.55,"#c94a7a"); gr.addColorStop(1,"#e8705a");
+          g.fillStyle = gr; g.fillRect(0,0,w,h);
+          g.textAlign = "center"; g.fillStyle = "#ffffff";
+          g.font = "800 104px Georgia, serif"; g.fillText("TU RECUERDO AQUÍ",w/2,168);
+          g.fillStyle = "#ffd98a"; g.font = "700 58px Georgia, serif";
+          g.fillText("★ suéltalo en grande ★",w/2,272);
+          g.fillStyle = "#ffffff";
+          for(var i=0;i<34;i++){ g.beginPath(); g.arc(26+i*29,30,7,0,Math.PI*2); g.fill();
+            g.beginPath(); g.arc(26+i*29,h-30,7,0,Math.PI*2); g.fill(); }
+        }) }));
+    yourScreen.material.emissiveMap = yourScreen.material.map;
+    yourScreen.position.set(cx+5,5.6,-3.55); destGroup.add(yourScreen);
+    obstacles.push({ x:cx+5, z:-3.6, r:1.7 });
+    /* taxi amarillo y farolas de la plaza */
+    var taxi = new THREE.Group(); taxi.position.set(cx-11.5,0,9.5); taxi.rotation.y = 0.4; destGroup.add(taxi);
+    var taxiPaint = std(0xe8b13a,.35,{ metalness:.1, roughness:.35 });
+    dbox(1.8,0.58,4.4,taxiPaint,0,0.6,0,taxi,true);
+    dbox(1.6,0.55,2.2,std(0x22262e,.2,{metalness:.4}),0,1.14,0,taxi);
+    dbox(0.72,0.3,0.34,DM.white,0,1.58,0,taxi);
+    [[-0.82,-1.5],[0.82,-1.5],[-0.82,1.5],[0.82,1.5]].forEach(function(w){
+      var wheel = dcyl(0.32,0.32,0.2,DM.black,w[0],0.32,w[1],taxi,14);
+      wheel.rotation.z = Math.PI/2;
+    });
+    obstacles.push({ x:cx-11.5, z:9.5, r:2.4 });
+    addContactAO(cx-11.5,9.5,3.4,5.6,0.6);
+    lampPost(cx-8,2); lampPost(cx+13,6); lampPost(cx-13.5,14); lampPost(cx+13.5,14);
   })();
 
 
@@ -4099,7 +4832,16 @@ function initSalon(){
   var rpgText = document.getElementById("rpgText");
   var rpgBtn = document.getElementById("rpgBtn");
   var rpgIco = document.getElementById("rpgIco");
-  var PLACE_NAMES = { sala:"La Sala", comedor:"El Comedor", parque:"El Parque", bano:"El Baño", mall:"Centro Comercial", oscuro:"El Cuarto Oscuro", venecia:"Venecia", paris:"París", nuevayork:"Nueva York" };
+  var PLACE_NAMES = { sala:"La Sala", comedor:"El Comedor", parque:"El Parque", bano:"El Baño", mall:"Centro Comercial", oscuro:"El Cuarto Oscuro", venecia:"Venecia", paris:"París", galapagos:"Galápagos", nuevayork:"Nueva York" };
+  /* Dónde estás: "hall" (los cuartos de casa) o un destino abierto */
+  var currentPlace = "hall";
+  var cine = null; /* llegada cinematográfica: 2 s mirando el monumento */
+  var AREAS = {
+    paris:    { minX:DEST_X.paris-15,    maxX:DEST_X.paris+15,    minZ:-2.6, maxZ:16.5, spawnZ:11 },
+    venecia:  { minX:DEST_X.venecia-15,  maxX:DEST_X.venecia+15,  minZ:9.1,  maxZ:17.5, spawnZ:14.5 },
+    galapagos:{ minX:DEST_X.galapagos-16,maxX:DEST_X.galapagos+16,minZ:-4.6, maxZ:16.5, spawnZ:12.5 },
+    nuevayork:{ minX:DEST_X.nuevayork-15,maxX:DEST_X.nuevayork+15,minZ:-2.2, maxZ:16.5, spawnZ:12 }
+  };
   function openNear(){
     var id = nearId || nearestId;
     if(id && window.FME_openById) window.FME_openById(id);
@@ -4131,17 +4873,21 @@ function initSalon(){
       var d = Math.hypot(avatar.position.x - f.slot.x, avatar.position.z - f.slot.z);
       if(d < addD){ addD = d; addBest = f; }
     });
-    var mode = null, place = null, chairId = null, chairLabel = null;
+    var mode = null, place = null, chairId = null, chairLabel = null, addSlot = null;
     if(addBest && (!best || addD <= bestD + 0.4)){
-      mode = "add"; place = addBest.slot.place;
-      if(addBest.slot.kind === "silla"){ chairId = addBest.slot.id; chairLabel = addBest.slot.label; }
+      mode = "add"; place = addBest.slot.place; addSlot = addBest.slot;
+      if(addBest.slot.kind === "silla" || addBest.slot.kind === "ritual"){ chairId = addBest.slot.id; chairLabel = addBest.slot.label; }
     }
     else if(best){ mode = "read"; }
     /* Indicador del escenario actual: siempre sabes en qué cuarto estás */
     var hudName = document.getElementById("zoneHudName");
     if(hudName){
-      var zn = null, znD = 1e9;
-      Object.keys(SLOT_ZONES).forEach(function(k){ var d = Math.abs(avatar.position.z - SLOT_ZONES[k]); if(d < znD){ znD = d; zn = k; } });
+      var zn = null;
+      if(DEST_INFO[currentPlace]) zn = currentPlace;
+      else {
+        var znD = 1e9;
+        Object.keys(SLOT_ZONES).forEach(function(k){ var d = Math.abs(avatar.position.z - SLOT_ZONES[k]); if(d < znD){ znD = d; zn = k; } });
+      }
       if(zn && hudName.textContent !== PLACE_NAMES[zn]) hudName.textContent = PLACE_NAMES[zn];
     }
     if(rpgPrompt){
@@ -4153,7 +4899,12 @@ function initSalon(){
         rpgPrompt.hidden = false;
         document.body.classList.add("has-rpg-prompt");
         if(changed){
-          if(mode === "add" && chairId !== null){
+          if(mode === "add" && addSlot && addSlot.kind === "ritual"){
+            rpgIco.textContent = addSlot.icon || "📍";
+            rpgText.innerHTML = "Punto para soltar en <b></b>";
+            rpgText.querySelector("b").textContent = PLACE_NAMES[place] || "este destino";
+            rpgBtn.textContent = "＋ " + (addSlot.verb || "Dejar mi recuerdo aquí");
+          } else if(mode === "add" && chairId !== null){
             rpgIco.textContent = "🪑";
             rpgText.innerHTML = "Recuerdo en <b></b>";
             rpgText.querySelector("b").textContent = chairLabel || "la silla";
@@ -4203,8 +4954,36 @@ function initSalon(){
     playa:    { fog:0x2a4a56, density:0.0018, vol:0xbfeaff, volOp:0.10, rim:0xbfeaff }
   };
   var currentThemeGfx = THEME_GFX.calido;
+  var currentThemeName = "calido";
+  var DEST_LIGHT = {
+    paris:    { hemi:0.95, key:1.3,  amb:0.3,  exposure:1.12 },
+    venecia:  { hemi:1.2,  key:1.45, amb:0.42, exposure:1.13 },
+    galapagos:{ hemi:1.32, key:1.55, amb:0.45, exposure:1.1 },
+    nuevayork:{ hemi:0.88, key:1.15, amb:0.3,  exposure:1.14 }
+  };
+  function refreshSky(){
+    Object.keys(destGroups).forEach(function(k){ destGroups[k].visible = (k === currentPlace); });
+    var dest = DEST_INFO[currentPlace];
+    if(dest){
+      scene.background = new THREE.Color(dest.sky);
+      scene.fog = new THREE.FogExp2(dest.fog, 0.0011);
+      var dl = DEST_LIGHT[currentPlace];
+      if(dl){ hemi.intensity = dl.hemi; key.intensity = dl.key;
+        whiteAmbient.intensity = dl.amb;
+        renderer.toneMappingExposure = dl.exposure; GFXU.uExposure.value = dl.exposure; }
+    } else {
+      var t = THEMES[currentThemeName] || THEMES.calido;
+      scene.background = new THREE.Color(t.bg);
+      currentThemeGfx = THEME_GFX[currentThemeName] || THEME_GFX.calido;
+      scene.fog = new THREE.FogExp2(currentThemeGfx.fog, currentThemeGfx.density);
+      hemi.intensity = t.hemiInt; key.intensity = t.keyInt;
+      whiteAmbient.intensity = (t.amb != null ? t.amb : 0.38);
+      renderer.toneMappingExposure = t.exposure; GFXU.uExposure.value = t.exposure;
+    }
+  }
   function applyTheme(name){
     var t = THEMES[name]; if(!t) return;
+    currentThemeName = name;
     scene.background = new THREE.Color(t.bg);
     currentThemeGfx = THEME_GFX[name] || THEME_GFX.calido;
     scene.fog = new THREE.FogExp2(currentThemeGfx.fog, currentThemeGfx.density);
@@ -4231,6 +5010,7 @@ function initSalon(){
     Array.prototype.forEach.call(document.querySelectorAll("[data-theme]"), function(b){
       b.setAttribute("aria-pressed", b.getAttribute("data-theme") === name ? "true" : "false");
     });
+    refreshSky(); /* en un destino manda su cielo, no el fondo del salón */
   }
   Array.prototype.forEach.call(document.querySelectorAll("[data-theme]"), function(b){
     b.addEventListener("click", function(){ applyTheme(b.getAttribute("data-theme")); });
@@ -4292,7 +5072,12 @@ function initSalon(){
       autoBtn.textContent = on ? "⏸ Pausar paseo" : "▶ Reanudar paseo";
     }
   }
-  if(autoBtn) autoBtn.addEventListener("click", function(){ setAutoWalk(!autoWalk); });
+  if(autoBtn) autoBtn.addEventListener("click", function(){
+    if(!autoWalk && DEST_INFO[currentPlace] && window.FME_goToPlace){
+      window.FME_goToPlace("sala"); setAutoWalk(true); return;
+    }
+    setAutoWalk(!autoWalk);
+  });
   setAutoWalk(true);
   applyTheme("calido");
   /* Arranque ligero: en móvil o equipo modesto se empieza en «Suave»
@@ -4303,21 +5088,53 @@ function initSalon(){
     (navigator.connection && navigator.connection.saveData);
   applyGfx((lowEnd || isSoftwareGL) ? "suave" : "detallado");
 
-  /* Saltar directo a un escenario: desde el panel «Escenarios» el
-     personaje aparece frente al mural de ese cuarto o ciudad, para que
-     TODOS los escenarios se puedan ver sin caminar todo el pasillo */
+  /* Viajar a un destino o a un cuarto de casa. En un destino apareces en
+     un espacio abierto, de frente al monumento: la cámara lo muestra
+     unos 2 segundos (llegada cinematográfica) y luego te sigue mientras
+     caminas hasta el marcador dorado para dejar tu recuerdo. */
+  var destHintTimer = null;
   window.FME_goToPlace = function(place){
-    var cz = SLOT_ZONES[place];
-    if(cz === undefined || cz === null) return;
     setAutoWalk(false);
-    avatar.position.set(0, 0, Math.max(-52, Math.min(52, cz + 4.5)));
-    avatar.rotation.y = Math.PI;
-    camPos.set(0, 6.5, Math.min(53.2, avatar.position.z + 8.7));
+    var hint = document.getElementById("destHint");
+    if(DEST_X[place] !== undefined){
+      currentPlace = place;
+      var cx = DEST_X[place], area = AREAS[place];
+      avatar.position.set(cx, 0, area.spawnZ);
+      avatar.rotation.y = Math.PI; /* de frente al monumento */
+      cine = { start:performance.now(), dur:2300,
+        fromPos:new THREE.Vector3(cx-15, 10.5, 33),
+        fromLook:new THREE.Vector3(cx, 8.5, -24) };
+      camera.fov = 63; camera.updateProjectionMatrix(); /* el monumento entero, también en móvil */
+      camPos.copy(cine.fromPos);
+      camera.position.copy(camPos);
+      camera.lookAt(cine.fromLook);
+      if(hint){
+        hint.textContent = DEST_INFO[place].hint;
+        hint.hidden = false; hint.style.opacity = "1";
+        if(destHintTimer) clearTimeout(destHintTimer);
+        destHintTimer = setTimeout(function(){
+          hint.style.opacity = "0";
+          setTimeout(function(){ hint.hidden = true; }, 650);
+        }, 5500);
+      }
+    } else {
+      var cz = SLOT_ZONES[place];
+      if(cz === undefined || cz === null) return;
+      currentPlace = "hall";
+      cine = null;
+      camera.fov = 55; camera.updateProjectionMatrix();
+      avatar.position.set(0, 0, Math.max(-39, Math.min(27.5, cz + 3.5)));
+      avatar.rotation.y = Math.PI;
+      camPos.set(0, 5.6, avatar.position.z + 9.5);
+      camera.position.copy(camPos);
+      if(hint) hint.hidden = true;
+    }
+    refreshSky();
   };
 
   /* ===== Bucle principal ===== */
   var walkPhase = 0, wasWalking = false;
-  var camPos = new THREE.Vector3(0, 6.5, 29);
+  var camPos = new THREE.Vector3(0, 5.6, 33.5);
   camera.position.copy(camPos);
 
   function animate(){
@@ -4330,10 +5147,10 @@ function initSalon(){
       var dx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
       var dz = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
       var autoMoving = false;
-      if(autoWalk && dx === 0 && dz === 0){
+      if(autoWalk && currentPlace === "hall" && dx === 0 && dz === 0){
         /* Paseo: camina por el centro del pasillo, gira al llegar a cada extremo */
-        if(avatar.position.z < -50.5) autoDir = 1;
-        if(avatar.position.z > 50.5) autoDir = -1;
+        if(avatar.position.z < -38.5) autoDir = 1;
+        if(avatar.position.z > 26.5) autoDir = -1;
         dz = autoDir; autoMoving = true;
         /* Serpentea suave entre los retratos y esquiva las bancas del centro */
         var weaveX = 3.4 * Math.sin(avatar.position.z * 0.22);
@@ -4351,10 +5168,16 @@ function initSalon(){
           var d = Math.hypot(ddx, ddz);
           if(d < o.r && d > 0.001){ avatar.position.x = o.x + ddx/d*o.r; avatar.position.z = o.z + ddz/d*o.r; }
         });
-        /* Colisión real con las paredes: el cuerpo (con su radio) nunca
-           atraviesa los muros laterales ni los del fondo */
-        avatar.position.x = Math.max(-10.45, Math.min(10.45, avatar.position.x));
-        avatar.position.z = Math.max(-52.25, Math.min(52.25, avatar.position.z));
+        /* Límites del lugar: muros del salón o bordes del destino
+           (la baranda del puente, el muelle, la orilla, la plaza) */
+        var area = AREAS[currentPlace];
+        if(area){
+          avatar.position.x = Math.max(area.minX, Math.min(area.maxX, avatar.position.x));
+          avatar.position.z = Math.max(area.minZ, Math.min(area.maxZ, avatar.position.z));
+        } else {
+          avatar.position.x = Math.max(-10.45, Math.min(10.45, avatar.position.x));
+          avatar.position.z = Math.max(-40.6, Math.min(28.6, avatar.position.z));
+        }
         var targetRot = Math.atan2(dx, dz);
         var diff = targetRot - avatar.rotation.y;
         while(diff > Math.PI) diff -= Math.PI*2;
@@ -4380,16 +5203,42 @@ function initSalon(){
       SLOTS.forEach(function(s, i){ if(s.marker) s.marker.position.y = 5.25 + Math.sin(t * 2 + i * 0.9) * 0.13; });
       CHAIR_SLOTS.forEach(function(s, i){ if(s.marker) s.marker.position.y = s.seatY + 1.85 + Math.sin(t * 2 + i * 0.9) * 0.09; });
 
-      /* Cámara que sigue desde atrás-arriba */
-      var want = new THREE.Vector3(
-        Math.max(-6.5, Math.min(6.5, avatar.position.x * 0.62)),
-        6.5,
-        Math.min(53.2, avatar.position.z + 8.7)
-      );
-      camPos.lerp(want, Math.min(1, dt * 3.2));
-      camera.position.copy(camPos);
-      camera.lookAt(avatar.position.x, 1.5, avatar.position.z - 1.2);
+      /* Cámara: en un destino mira hacia el monumento (nunca al piso);
+         en el salón sigue desde atrás, más baja y con más aire */
+      var destArea = AREAS[currentPlace];
+      var want, lookAt;
+      if(destArea){
+        var dcx = DEST_X[currentPlace];
+        want = new THREE.Vector3(
+          dcx + Math.max(-8, Math.min(8, (avatar.position.x - dcx) * 0.55)),
+          6.0,
+          avatar.position.z + 11.5
+        );
+        lookAt = new THREE.Vector3(
+          dcx + (avatar.position.x - dcx) * 0.72, 3.0, avatar.position.z - 6.5);
+      } else {
+        want = new THREE.Vector3(
+          Math.max(-6.5, Math.min(6.5, avatar.position.x * 0.62)),
+          5.6,
+          avatar.position.z + 9.5
+        );
+        lookAt = new THREE.Vector3(avatar.position.x, 1.9, avatar.position.z - 2);
+      }
+      if(cine && (dx !== 0 || dz !== 0)) cine = null; /* caminar corta la llegada */
+      if(cine){
+        var ct = Math.min(1, (performance.now() - cine.start) / cine.dur), ease = ct*ct*(3-2*ct);
+        camPos.copy(cine.fromPos).lerp(want, ease);
+        camera.position.copy(camPos);
+        camera.lookAt(cine.fromLook.clone().lerp(lookAt, ease));
+        if(ct >= 1) cine = null;
+      } else {
+        camPos.lerp(want, Math.min(1, dt * 3.2));
+        camera.position.copy(camPos);
+        camera.lookAt(lookAt);
+      }
       camera.updateMatrixWorld();
+      /* Vida de cada destino: barcaza, góndolas, ola, pájaros, ferry… */
+      destAnim.forEach(function(a){ if(a.place === currentPlace) a.fn(t); });
 
       /* Motor Cine: reloj de shaders, luz clave que sigue al personaje
          (sombras suaves siempre nítidas), dirección de luz para SSS/rim,
@@ -4401,7 +5250,7 @@ function initSalon(){
       });
       /* La cámara nunca queda tapada por una lámpara, su haz o un letrero */
       lampUnits.forEach(function(u){
-        var near = Math.hypot(camPos.x, camPos.z - u.z) < 2.1;
+        var near = Math.hypot(camPos.x - (u.x||0), camPos.z - u.z) < 3.4;
         u.shade.visible = !near; u.bulb.visible = !near; u.glow.visible = false;
       });
       shaftCones.forEach(function(c){
@@ -4410,8 +5259,8 @@ function initSalon(){
       signMeshes.forEach(function(sg){
         /* El letrero se desvanece mucho antes de llegar a la cámara */
         var sd = Math.abs(camPos.z - sg.z);
-        sg.mesh.visible = sd > 3.4;
-        if(sg.mesh.material) sg.mesh.material.opacity = Math.max(0, Math.min(1, (sd - 3.4) / 3.2));
+        sg.mesh.visible = sd > 8.5;
+        if(sg.mesh.material) sg.mesh.material.opacity = Math.max(0, Math.min(1, (sd - 8.5) / 5));
       });
       key.position.set(avatar.position.x + 7, 12, avatar.position.z + 5);
       key.target.position.set(avatar.position.x, 0, avatar.position.z);
@@ -4425,8 +5274,9 @@ function initSalon(){
       GFX.frame++;
       if(GFX.reflection && GFX.frame % (GFX.mode === "cine" ? 2 : 3) === 0){
         reflectors.forEach(function(r){
-          /* Solo si el reflector está entre la cámara y el fondo visible */
-          if(r.cz < avatar.position.z + 10.5 && r.cz > avatar.position.z - 17) r.update();
+          /* Solo el agua del lugar donde estás (Sena, canal o espejo) */
+          if(r.place){ if(r.place === currentPlace) r.update(); }
+          else if(currentPlace === "hall" && r.cz < avatar.position.z + 10.5 && r.cz > avatar.position.z - 17) r.update();
         });
       }
 
