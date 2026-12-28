@@ -105,7 +105,7 @@
   .world-dock a,.world-dock button{color:#FFF3E6; text-decoration:none; font-weight:700; font-size:.85rem; padding:8px 14px; border-radius:999px; border:0; background:transparent; min-height:38px; display:inline-flex; align-items:center}
   .world-dock a:hover,.world-dock button:hover{background:rgba(255,243,230,.14)}
   .world-dock .dock-main{background:var(--accent); color:#fff}
-  .zone-hud{position:absolute; left:16px; top:104px; z-index:4; background:rgba(24,13,8,.78); color:#FFF3E6; border:1px solid rgba(255,201,138,.4); border-radius:999px; padding:7px 14px; font-size:.85rem; font-weight:600; backdrop-filter:blur(4px)}
+  .zone-hud{position:absolute; left:16px; top:152px; z-index:4; background:rgba(24,13,8,.78); color:#FFF3E6; border:1px solid rgba(255,201,138,.4); border-radius:999px; padding:7px 14px; font-size:.85rem; font-weight:600; backdrop-filter:blur(4px)}
   .zone-hud b{color:#FFC98A}
   @media (max-width:600px){ .zone-hud{top:148px; bottom:auto; left:12px; font-size:.8rem; padding:6px 11px} }
   .scenes-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-top:18px}
@@ -131,7 +131,7 @@
   .dest-hint{position:absolute; left:50%; top:104px; transform:translateX(-50%); z-index:4; max-width:min(560px, calc(100% - 24px)); background:rgba(24,13,8,.82); color:#FFE3B3; border:1px solid rgba(255,201,138,.55); border-radius:999px; padding:8px 16px; font-size:.88rem; font-weight:700; text-align:center; backdrop-filter:blur(4px); transition:opacity .6s ease}
   .dest-hint[hidden]{display:none}
   @media (max-width:600px){ .dest-hint{top:196px; font-size:.8rem; border-radius:16px} }
-  .auto-badge{position:absolute; left:16px; top:148px; z-index:4; max-width:min(320px,70vw); background:rgba(24,13,8,.72); color:#FFC98A; border-radius:999px; padding:6px 12px; font-size:.78rem; font-weight:700; backdrop-filter:blur(4px)}
+  .auto-badge{position:absolute; left:16px; top:194px; z-index:4; max-width:min(320px,70vw); background:rgba(24,13,8,.72); color:#FFC98A; border-radius:999px; padding:6px 12px; font-size:.78rem; font-weight:700; backdrop-filter:blur(4px)}
   body:not(.is-auto) .auto-badge{display:none}
   /* Móvil: pila de controles sin encimarse — dock abajo, flechas sobre el dock,
      panel de historia sobre las flechas y fondos sobre el panel */
@@ -371,6 +371,30 @@
   .code-row input{flex:1 1 200px; border:1px solid var(--line); border-radius:999px; padding:10px 16px; font:inherit; background:var(--bg); color:var(--ink)}
   .report-btn{border:0; background:none; color:var(--ink2); font-size:.82rem; font-weight:700; padding:8px 4px; min-height:38px; text-decoration:underline}
   @media (max-width:600px){ .world-dock{border-radius:20px} .memory-stage{min-height:215px} .memory-card .mem-emoji{font-size:4.2rem} .journey-tabs{display:grid; grid-template-columns:1fr 1fr} .jtab{font-size:.82rem; padding:7px 8px} .journey-steps{flex-wrap:nowrap} .jstep{font-size:.76rem; padding:8px 2px} }
+  /* Taller y tienda: perfil, recompensas anti-duplicado y diagnóstico */
+  .profile-chip{display:block; margin-top:5px; font-family:"DM Sans",sans-serif; font-size:.72rem; font-weight:800; color:#1D1512; background:#FFC98A; border-radius:999px; padding:3px 10px; width:max-content; max-width:100%}
+  .map-list{display:grid; gap:10px; margin-top:14px}
+  .map-row{display:grid; grid-template-columns:minmax(150px,.85fr) 1.6fr; gap:8px 16px; border-top:1px solid var(--line); padding-top:10px}
+  .map-row b{color:#FFC98A}
+  .map-row p{margin:0; color:var(--ink2); font-size:.93rem}
+  @media (max-width:600px){ .map-row{grid-template-columns:1fr} }
+  .shop-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-top:14px}
+  @media (max-width:760px){ .shop-grid{grid-template-columns:repeat(2,1fr)} }
+  @media (max-width:460px){ .shop-grid{grid-template-columns:1fr} }
+  .shop-item{background:var(--surface2); border:1px solid var(--line); border-radius:16px; padding:16px; display:flex; flex-direction:column; gap:6px}
+  .shop-item .se{font-size:2rem; line-height:1.1}
+  .shop-item b{font-size:1.02rem}
+  .shop-item p{margin:0; color:var(--ink2); font-size:.88rem; flex:1}
+  .shop-item .price{font-weight:800; color:var(--gold); font-size:.9rem}
+  .shop-item.owned{border-color:var(--sage)}
+  .shop-item button{margin-top:6px}
+  .shop-item button:disabled{opacity:.55; cursor:not-allowed}
+  .diag-list{display:grid; gap:8px; margin-top:12px; font-size:.94rem}
+  .diag-row{display:flex; gap:10px; align-items:baseline; border-top:1px solid var(--line); padding-top:8px; flex-wrap:wrap}
+  .diag-row b{min-width:150px}
+  .diag-row span{color:var(--ink2)}
+  .diag-ok{color:var(--sage); font-weight:800}
+  .diag-warn{color:var(--gold); font-weight:800}
   /* Toast */
   #toast{position:fixed; left:50%; bottom:22px; transform:translate(-50%, 90px); background:var(--ink); color:var(--bg); padding:13px 20px; border-radius:999px; font-weight:600; box-shadow:var(--shadow); z-index:80; transition:transform .3s ease; max-width:calc(100% - 32px); text-align:center}
   #toast.show{transform:translate(-50%,0)}
@@ -417,6 +441,7 @@
           <h1 id="walkTitle" aria-label="Forgetting My Ex"></h1>
           <span class="sub">Un salón para soltar</span>
           <span class="demo-chip">Demo · historias de ejemplo · nada se guarda al cerrar</span>
+          <span class="profile-chip" id="hudProfile">⭐ Nivel 1 · 0 pts · ✨ 0 luces</span>
         </div>
         <div class="zone-hud" id="zoneHud">📍 Estás en: <b id="zoneHudName">La Sala</b></div>
         <div class="auto-badge" id="autoBadge">▶ Paseo automático — toca una flecha para caminar tú</div>
@@ -440,6 +465,7 @@
           <button type="button" id="btnAutoWalk" aria-pressed="true">⏸ Pausar paseo</button>
           <button type="button" data-open="journeyDialog" class="dock-main">🌅 Soltar en 3 pasos</button>
           <button type="button" data-open="avatarDialog">🧑‍🎭 Avatar</button>
+          <button type="button" data-open="workshopDialog">🛍️ Tienda</button>
           <button type="button" data-open="scenesDialog">🧭 Destinos</button>
           <button type="button" data-open="storiesDialog">Historias</button>
           <button type="button" data-open="peopleDialog">Personas</button>
@@ -1075,6 +1101,54 @@
   </div>
 </dialog>
 
+
+<!-- TALLER Y TIENDA — lo aprendido del reel de herramientas para juegos,
+     adaptado a este juego web: perfil con código, tienda anti-duplicado,
+     menús y diagnóstico en vivo para cazar errores. -->
+<dialog id="workshopDialog" class="wide" aria-labelledby="workshopTitle">
+  <button class="x" data-close aria-label="Cerrar">✕</button>
+  <div class="dlg-in">
+    <h2 id="workshopTitle" style="font-size:clamp(1.6rem,3.5vw,2.2rem)">🎮 Taller y tienda</h2>
+    <p style="color:var(--ink2); max-width:44rem; margin:6px 0 0">Del reel de <b>Anton - IA para todos</b> (27 dic 2026) sobre crear juegos de Roblox con Claude Code: propone instalar <b>14 repositorios gratuitos de GitHub</b> antes de empezar. Nombra cinco — conectar la IA con el estudio para editar y probar, una base de proyecto ya montada con multijugador y datos de jugador, una guía con el código más nuevo, sincronizar archivos con el estudio y guardar el progreso de cada jugador evitando trampas por duplicación — y dice que los otros nueve ayudan a cazar errores y a diseñar menús y tiendas. La lista completa no aparece en el reel: el autor la ofrece a quien comente «CATORCE». <a href="https://www.facebook.com/reel/1991547282220101/" target="_blank" rel="noopener">Ver el reel ↗</a></p>
+    <div class="demo-note"><b>Ojo:</b> esas herramientas son para Roblox Studio y su lenguaje; no se instalan en este juego web. Lo que sí tomamos es el método, adaptado aquí abajo — sin prometer multijugador ni guardado en servidor, que hoy no existen en esta demo.</div>
+    <div class="map-list" aria-label="Cómo se adaptó cada idea del reel">
+      <div class="map-row"><b>Probar y ver qué falla</b><p>Diagnóstico en vivo al final de este panel: fotogramas por segundo, zona, gráficos y errores capturados en esta sesión.</p></div>
+      <div class="map-row"><b>No empezar de cero</b><p>La base ya montada es este salón: destinos, avatar, recorrido en 3 pasos y mural reutilizables para cada mejora nueva.</p></div>
+      <div class="map-row"><b>Código actual y probado</b><p>Antes de publicar, cada cambio se revisa en pantalla de computadora y de teléfono; nada de código viejo que ya no funciona.</p></div>
+      <div class="map-row"><b>Archivos sincronizados</b><p>El juego vive en archivos que se publican tal cual: lo que se edita es lo que se ve al abrir el enlace.</p></div>
+      <div class="map-row"><b>Perfil sin duplicados</b><p>Tu progreso viaja en un código con sello de verificación y cada recompensa de la tienda se reclama <b>una sola vez</b>.</p></div>
+      <div class="map-row"><b>Menús y tienda</b><p>Este panel: perfil, mochila y recompensas con las luces que ganas soltando recuerdos. Atajo: tecla <b>M</b>.</p></div>
+    </div>
+
+    <h3 style="font-size:1.3rem; margin-top:26px">🪪 Mi perfil de sesión</h3>
+    <div class="stat-row">
+      <div class="stat-box"><b id="profLevel">1</b>nivel</div>
+      <div class="stat-box"><b id="profPoints">0</b>puntos de por vida (desbloquean ropa)</div>
+      <div class="stat-box"><b id="profLights">0</b>✨ luces para la tienda</div>
+      <div class="stat-box"><b id="profItems">0</b>recompensas en tu mochila</div>
+    </div>
+    <p style="color:var(--ink2); margin:14px 0 0; font-size:.93rem">Como esta demo no tiene servidor, tu progreso no se guarda solo. Genera tu <b>código de progreso</b>, guárdalo donde quieras y pégalo aquí cuando vuelvas para restaurar nivel, puntos, avatar, ropa y mochila. El sello final detecta códigos alterados.</p>
+    <div class="code-row">
+      <input type="text" id="profileCode" placeholder="Tu código de progreso aparecerá aquí…" aria-label="Código de progreso" autocomplete="off" />
+      <button type="button" class="btn btn-primary" id="btnExportProfile">📋 Generar y copiar</button>
+      <button type="button" class="btn btn-sage" id="btnImportProfile">↩ Restaurar desde el código</button>
+    </div>
+    <p class="preview-note" id="profileNote">Nadie más ve este código: no lleva tu nombre ni tus historias, solo números de juego.</p>
+
+    <h3 style="font-size:1.3rem; margin-top:26px">🛍️ Tienda de recompensas</h3>
+    <p style="color:var(--ink2); margin:6px 0 0; font-size:.93rem">Ganas ✨ luces al soltar recuerdos, resistir tentaciones y completar el recorrido. Gastar luces <b>no</b> te quita puntos ni ropa desbloqueada. Cada recompensa se reclama una sola vez: sin duplicados.</p>
+    <div class="shop-grid" id="shopGrid"></div>
+    <p class="preview-note" id="backpackNote" style="margin-top:12px">Tu mochila está vacía por ahora.</p>
+
+    <h3 style="font-size:1.3rem; margin-top:26px">🩺 Diagnóstico en vivo</h3>
+    <p style="color:var(--ink2); margin:6px 0 0; font-size:.93rem">La versión web de «editar, probar y ver qué falla»: si algo se rompe, queda contado aquí en vez de fallar en silencio.</p>
+    <div class="diag-list" id="diagList" aria-live="polite"></div>
+    <div class="throw-row">
+      <button type="button" class="btn btn-ghost" id="btnDiag">↻ Volver a probar</button>
+    </div>
+  </div>
+</dialog>
+
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -1085,7 +1159,7 @@
   var $ = function(s, c){ return (c||document).querySelector(s); };
   var $$ = function(s, c){ return Array.prototype.slice.call((c||document).querySelectorAll(s)); };
 
-  var progress = { points:0, released:0, resisted:0, bestCombo:0, journeys:0, avatar:"humano", avatarEmoji:"🧑", avatarName:"Humano/a", outfit:"luto", challengeTarget:0 };
+  var progress = { points:0, released:0, resisted:0, bestCombo:0, journeys:0, avatar:"humano", avatarEmoji:"🧑", avatarName:"Humano/a", outfit:"luto", challengeTarget:0, spent:0, inventory:[] };
   window.FME_progress = progress;
   function level(){ return 1 + Math.floor(progress.points / 25); }
   function toast(msg){
@@ -1158,7 +1232,7 @@
   if(wipe) wipe.addEventListener("click", function(){
     if(window.FME_deleteMine) window.FME_deleteMine();
     var lt = $("#letterText"); if(lt) lt.value = "";
-    progress.points = 0; progress.released = 0; progress.resisted = 0; progress.bestCombo = 0; progress.journeys = 0;
+    progress.points = 0; progress.released = 0; progress.resisted = 0; progress.bestCombo = 0; progress.journeys = 0; progress.spent = 0; progress.inventory = [];
     refreshUnlocks(); refreshCard();
     toast("Datos de la sesión borrados 🗑 Nada quedó guardado.");
   });
@@ -1178,6 +1252,9 @@
     var note = $("#unlockNote");
     if(note) note.textContent = "Tienes " + progress.points + " puntos · Nivel " + level() +
       " · " + progress.released + " recuerdos soltados · " + progress.resisted + " tentaciones resistidas. París, Venecia, Galápagos y Nueva York te esperan en 🧭 Destinos.";
+    var hud = $("#hudProfile");
+    if(hud) hud.textContent = "⭐ Nivel " + level() + " · " + progress.points + " pts · ✨ " + Math.max(0, progress.points - progress.spent) + " luces";
+    if(typeof refreshShop === "function") refreshShop();
   }
   window.FME_onReleased = function(){
     progress.released++; progress.points += 1;
@@ -1560,6 +1637,198 @@
     showTab("recorrido");
     startJourney();
     toast("Reto aceptado 💪 Marca a superar: " + progress.challengeTarget);
+  });
+
+  /* ---------- Taller y tienda (ideas del reel, adaptadas) ----------
+     Perfil con código verificable, tienda anti-duplicado y diagnóstico. */
+  var SHOP_ITEMS = [
+    { id:"vela",     emoji:"🕯️", name:"Vela de bienvenida", cost:0,  desc:"Para el Cuarto Oscuro: una luz pequeña mientras sueltas." },
+    { id:"girasol",  emoji:"🌻", name:"Girasol",            cost:5,  desc:"Mirando hacia la luz, como tú desde ahora." },
+    { id:"brujula",  emoji:"🧭", name:"Brújula de destinos",cost:12, desc:"París, Venecia, Galápagos o Nueva York: tú eliges dónde soltar." },
+    { id:"globo",    emoji:"🎈", name:"Globo dorado",       cost:20, desc:"El del recorrido, para tu mochila: soltar también flota." },
+    { id:"amanecer", emoji:"🌅", name:"Amanecer propio",    cost:35, desc:"El salón iluminado del paso 3, guardado para ti." },
+    { id:"corona",   emoji:"👑", name:"Corona de «ya no»",  cost:50, desc:"Ya no vuelves a escribirle. Corona merecida." }
+  ];
+  function lights(){ return Math.max(0, progress.points - progress.spent); }
+  function owns(id){ return progress.inventory.indexOf(id) > -1; }
+  function refreshShop(){
+    var grid = $("#shopGrid"); if(!grid) return;
+    var pl = $("#profLevel"); if(pl) pl.textContent = level();
+    var pp = $("#profPoints"); if(pp) pp.textContent = progress.points;
+    var pf = $("#profLights"); if(pf) pf.textContent = lights();
+    var pi = $("#profItems"); if(pi) pi.textContent = progress.inventory.length;
+    grid.innerHTML = "";
+    SHOP_ITEMS.forEach(function(item){
+      var card = document.createElement("div");
+      card.className = "shop-item" + (owns(item.id) ? " owned" : "");
+      var can = !owns(item.id) && lights() >= item.cost;
+      card.innerHTML = '<span class="se" aria-hidden="true">' + item.emoji + '</span><b></b><p></p>' +
+        '<span class="price">' + (item.cost === 0 ? "Gratis" : "✨ " + item.cost + " luces") + '</span>';
+      card.querySelector("b").textContent = item.name;
+      card.querySelector("p").textContent = item.desc;
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn " + (owns(item.id) ? "btn-ghost" : "btn-primary");
+      btn.textContent = owns(item.id) ? "✓ En tu mochila" : (can ? "Reclamar" : "Te faltan " + (item.cost - lights()) + " ✨");
+      btn.disabled = !can;
+      btn.setAttribute("aria-label", (owns(item.id) ? "Ya tienes " : "Reclamar ") + item.name);
+      btn.addEventListener("click", function(){
+        if(owns(item.id)){ toast("Esa recompensa ya es tuya: sin duplicados ✓"); return; }
+        if(lights() < item.cost){ toast("Te faltan luces ✨ Suelta un recuerdo y vuelve."); return; }
+        progress.spent += item.cost;
+        progress.inventory.push(item.id);
+        if(window.FME_fx) window.FME_fx("light");
+        refreshUnlocks();
+        toast(item.emoji + " " + item.name + " ya está en tu mochila 🎒");
+      });
+      card.appendChild(btn);
+      grid.appendChild(card);
+    });
+    var bp = $("#backpackNote");
+    if(bp){
+      if(!progress.inventory.length) bp.textContent = "Tu mochila está vacía por ahora. La vela de bienvenida es gratis 🕯️";
+      else bp.textContent = "🎒 Tu mochila: " + SHOP_ITEMS.filter(function(i){ return owns(i.id); })
+        .map(function(i){ return i.emoji + " " + i.name; }).join(" · ");
+    }
+  }
+  window.FME_refreshShop = refreshShop;
+
+  /* Código de progreso con sello: restaurar sin servidor, sin trampas fáciles */
+  function seal(str){
+    var h = 5381;
+    for(var i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) >>> 0;
+    return h.toString(36);
+  }
+  function exportCode(){
+    var data = { p:progress.points, r:progress.released, t:progress.resisted, c:progress.bestCombo,
+      j:progress.journeys, a:progress.avatar, o:progress.outfit, s:progress.spent, i:progress.inventory };
+    var body = btoa(unescape(encodeURIComponent(JSON.stringify(data))));
+    return "FME1." + body + "." + seal(body);
+  }
+  function importCode(code){
+    var parts = String(code || "").trim().split(".");
+    if(parts.length !== 3 || parts[0] !== "FME1" || seal(parts[1]) !== parts[2]) return false;
+    var data;
+    try{ data = JSON.parse(decodeURIComponent(escape(atob(parts[1])))); }catch(e){ return false; }
+    function num(v, max){ v = Math.floor(+v); return isFinite(v) ? Math.max(0, Math.min(max, v)) : 0; }
+    progress.points = num(data.p, 100000);
+    progress.released = num(data.r, 100000);
+    progress.resisted = num(data.t, 100000);
+    progress.bestCombo = num(data.c, 1000);
+    progress.journeys = num(data.j, 10000);
+    progress.spent = Math.min(progress.points, num(data.s, 100000));
+    var seen = {};
+    progress.inventory = (Array.isArray(data.i) ? data.i : []).filter(function(id){
+      var ok = SHOP_ITEMS.some(function(x){ return x.id === id; }) && !seen[id];
+      seen[id] = true; return ok;
+    });
+    if(AVATAR_INFO[data.a]){
+      progress.avatar = data.a;
+      progress.avatarEmoji = AVATAR_INFO[data.a][0];
+      progress.avatarName = AVATAR_INFO[data.a][1];
+      $$("#avatarGrid .avatar-card").forEach(function(x){
+        x.setAttribute("aria-pressed", x.getAttribute("data-avatar") === data.a ? "true" : "false");
+      });
+      if(window.FME_setAvatarType) window.FME_setAvatarType(data.a);
+    }
+    var outfitBtn = null;
+    $$("#outfitRow .outfit-btn").forEach(function(x){
+      var match = x.getAttribute("data-outfit") === data.o;
+      if(match) outfitBtn = x;
+    });
+    progress.outfit = outfitBtn ? data.o : "luto";
+    $$("#outfitRow .outfit-btn").forEach(function(x){
+      x.setAttribute("aria-pressed", x.getAttribute("data-outfit") === progress.outfit ? "true" : "false");
+    });
+    if(window.FME_setOutfit) window.FME_setOutfit(progress.outfit);
+    refreshUnlocks(); refreshCard();
+    return true;
+  }
+  var btnExport = $("#btnExportProfile"), btnImport = $("#btnImportProfile"), codeInput = $("#profileCode");
+  if(btnExport) btnExport.addEventListener("click", function(){
+    var code = exportCode();
+    if(codeInput){ codeInput.value = code; codeInput.select(); }
+    function done(){ toast("Código de progreso copiado 📋 Guárdalo para volver."); }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(code).then(done).catch(function(){ done(); });
+    } else {
+      try{ document.execCommand("copy"); }catch(e){}
+      done();
+    }
+    var note = $("#profileNote");
+    if(note) note.textContent = "Código generado para el nivel " + level() + " con " + progress.points +
+      " puntos y " + progress.inventory.length + " recompensas. Pégalo aquí cuando vuelvas y pulsa «Restaurar».";
+  });
+  if(btnImport) btnImport.addEventListener("click", function(){
+    if(importCode(codeInput ? codeInput.value : "")){
+      toast("Progreso restaurado ⭐ Nivel " + level() + " · " + progress.points + " pts · ✨ " + lights() + " luces");
+      var note = $("#profileNote");
+      if(note) note.textContent = "Progreso restaurado desde tu código. La ropa y la mochila ya están como las dejaste.";
+    } else {
+      toast("Ese código no pasa la verificación. Revisa que esté completo, sin espacios.");
+    }
+  });
+
+  /* Diagnóstico en vivo: errores contados, FPS y estado del salón */
+  var diagErrors = 0, diagLastError = "", fpsFrames = 0, fpsValue = 0, fpsLast = 0, fpsRunning = false;
+  window.addEventListener("error", function(e){
+    diagErrors++;
+    diagLastError = String((e && e.message) || "error desconocido").slice(0, 90).replace(/[<>&"]/g, "");
+    var el = $("#diagErrors");
+    if(el) el.innerHTML = '<span class="diag-warn">⚠ ' + diagErrors + ' capturado(s)</span> — último: ' + diagLastError;
+  });
+  function fpsLoop(ts){
+    if(!fpsRunning) return;
+    fpsFrames++;
+    if(!fpsLast) fpsLast = ts;
+    if(ts - fpsLast >= 1000){
+      fpsValue = Math.round(fpsFrames * 1000 / (ts - fpsLast));
+      fpsFrames = 0; fpsLast = ts;
+      var el = $("#diagFps");
+      if(el) el.textContent = fpsValue + " fotogramas por segundo" +
+        (fpsValue >= 50 ? " — fluido" : fpsValue >= 25 ? " — aceptable; en móvil prueba gráficos Suave" : " — bajo; baja a gráficos Suave en ⚙️ Ajustes");
+    }
+    requestAnimationFrame(fpsLoop);
+  }
+  function runDiag(){
+    var list = $("#diagList"); if(!list) return;
+    var canvas = document.querySelector("#salon canvas");
+    var zone = $("#zoneHudName");
+    var gfx = document.querySelector('[data-gfx][aria-pressed="true"]');
+    var theme = document.querySelector('[data-theme][aria-pressed="true"]');
+    var dialogs = document.querySelectorAll("dialog").length;
+    function row(label, html){ return '<div class="diag-row"><b>' + label + '</b><span>' + html + '</span></div>'; }
+    list.innerHTML =
+      row("Salón 3D", canvas && canvas.width > 0
+        ? '<span class="diag-ok">✓ Dibujando</span> (' + canvas.width + " × " + canvas.height + ")"
+        : '<span class="diag-warn">⚠ Sin lienzo 3D</span> — se muestra la ilustración de respaldo') +
+      row("Fluidez", '<span id="diagFps">midiendo…</span>') +
+      row("Estás en", zone ? zone.textContent : "—") +
+      row("Gráficos / fondo", (gfx ? gfx.textContent.trim() : "—") + " · " + (theme ? theme.textContent.trim() : "—")) +
+      row("Menús del juego", dialogs + " paneles listos (destinos, historias, avatar, tienda…)") +
+      row("Errores esta sesión", '<span id="diagErrors">' + (diagErrors
+        ? '<span class="diag-warn">⚠ ' + diagErrors + ' capturado(s)</span> — último: ' + diagLastError
+        : '<span class="diag-ok">✓ Ninguno capturado</span>') + '</span>');
+  }
+  var workshop = $("#workshopDialog");
+  function openWorkshop(){
+    refreshShop(); runDiag();
+    if(!fpsRunning){ fpsRunning = true; fpsFrames = 0; fpsLast = 0; requestAnimationFrame(fpsLoop); }
+  }
+  $$("[data-open='workshopDialog']").forEach(function(b){
+    b.addEventListener("click", function(){ setTimeout(openWorkshop, 60); });
+  });
+  if(workshop) workshop.addEventListener("close", function(){ fpsRunning = false; });
+  var btnDiag = $("#btnDiag");
+  if(btnDiag) btnDiag.addEventListener("click", function(){ runDiag(); openWorkshop(); toast("Diagnóstico actualizado 🩺"); });
+  document.addEventListener("keydown", function(e){
+    if(e.key !== "m" && e.key !== "M") return;
+    var t = e.target;
+    if(t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+    if(document.querySelector("dialog[open]")) return;
+    if(workshop && typeof workshop.showModal === "function"){
+      workshop.showModal(); openWorkshop();
+    }
   });
 
   refreshUnlocks(); refreshCard();
