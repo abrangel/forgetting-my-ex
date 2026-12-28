@@ -891,7 +891,7 @@
           <button class="tbtn-theme" type="button" data-gfx="detallado" aria-pressed="false">Detallado</button>
           <button class="tbtn-theme" type="button" data-gfx="cine" aria-pressed="false">✨ Cine</button>
         </div>
-        <p style="color:var(--ink2); font-size:.88rem; margin:10px 0 0">En móvil y equipos modestos el salón arranca en <b>Suave</b> para caminar fluido. Sube el nivel solo si tu equipo lo mueve bien.</p>
+        <p style="color:var(--ink2); font-size:.88rem; margin:10px 0 0"><b>Suave</b>: ligero, para móvil. <b>Detallado</b>: atmósfera al atardecer, nubes volumétricas, partículas en el aire, olas reales y brillo cálido de lámparas y velas. <b>✨ Cine</b>: suma más brillo y desenfoque de movimiento al caminar. En móvil arranca en Suave; sube el nivel solo si tu equipo lo mueve bien.</p>
       </div>
       <div class="settings-box">
         <h3>Sonido y vibración</h3>
@@ -2384,18 +2384,24 @@
 </script>
 <script>
 /* ===== Salón caminable 3D (three.js local) =====
-   Motor gráfico «Cine» con las 12 técnicas del video, todo procedural y
-   sin librerías externas:
-   1) Procedural noise (fbm tileable en lienzo)  2) Normal mapping (Sobel
-   desde el campo de alturas)  3) Roughness map por material  4) Ambient
-   occlusion horneada + sombras de contacto  5) Soft directional shadows
-   (PCFSoft, luz que sigue al personaje)  6) Subsurface scattering (wrap
-   diffuse + back-scatter en piel, cera y hojas)  7) Planar reflection
-   real (canal de Venecia y espejo del baño, cámara espejo + textura
-   proyectiva)  8) Water caustics animadas por shader  9) Fresnel rim
-   light en personaje y objetos  10) Volumetric fog (FogExp2 + haces de
-   luz y niebla a la deriva)  11) Emissive bloom (bright-pass + blur
-   gaussiano en HDR)  12) ACES filmic tone mapping en el composite final.
+   Motor gráfico «Cine», todo procedural y sin librerías externas.
+   Técnicas base: ruido fbm, normal/roughness/AO por material, sombras
+   suaves PCFSoft, subsurface scattering, reflexión planar real (Sena,
+   canal y espejo), cáusticas, rim Fresnel y ACES filmic.
+   Las 8 del reel de realismo, adaptadas a este juego (sin velo blanco):
+   1) Geometría procedural: segundas filas de edificios con alturas y
+      ventanas sembradas tras cada monumento  2) Texturas PBR: fachadas
+      con suciedad, normal y roughness; metal y vidrio con su brillo
+   3) Dispersión atmosférica: niebla tintada por destino + velo de
+      horizonte y luz de atardecer  4) Olas Gerstner: el agua se ondula
+      en el vertex shader y refleja la ciudad  5) Nubes volumétricas:
+      capas de sprites suaves que derivan sobre cada destino
+   6) Partículas GPU: polvo dorado en el salón, pétalos en París,
+      rocío en Venecia y Galápagos, chispas ámbar en Nueva York
+   7) Bloom emisivo selectivo: solo lámparas, velas, faro y pantallas
+      (umbral alto, tinte cálido, nunca paredes ni fotos)
+   8) Desenfoque de movimiento: radial sutil según la velocidad de la
+      cámara + leve apertura de FOV al caminar (nada con reduced-motion).
    Niveles: Suave (ligero) / Detallado / Cine. El arranque se difiere
    para que la página abra e interactúe antes de construir el salón. */
 function initSalon(){
@@ -2477,10 +2483,12 @@ function initSalon(){
   /* =====================================================================
      MOTOR GRÁFICO «CINE» — las 12 técnicas, todo procedural en el cliente
      ===================================================================== */
-  var GFX = { mode:"cine", bloom:0, reflection:true, volumetric:false, frame:0 }; /* sin bloom: nada de halo blanco */
+  var GFX = { mode:"detallado", bloom:0.2, motion:0.5, reflection:true, volumetric:false, frame:0 };
+  var REDUCED_MOTION = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   /* Uniforms compartidos por todos los shaders propios */
   var GFXU = {
     uTime:       { value: 0 },
+    uWaveAmp:    { value: 1 },
     uExposure:   { value: 1.0 },
     uRimColor:   { value: new THREE.Color(0xffc98a) },
     uRimStrength:{ value: 0 },
@@ -2851,6 +2859,130 @@ function initSalon(){
     volumetricGroup.add(mist); mistMeshes.push(mist);
   });
 
+  /* =====================================================================
+     REALISMO DEL REEL — 3) atmósfera, 5) nubes volumétricas y
+     6) partículas GPU. Todo sembrado y procedural; el nivel gráfico
+     decide cuántas se dibujan (Suave = menos, nunca cero atmósfera).
+     ===================================================================== */
+  var particleSystems = [], cloudSprites = [], realAnim = [];
+  /* Textura de nube: puffs fbm con bordes que se desvanecen */
+  var cloudTex = (function(){
+    var S = 256, h = heightField(S, 4, 5, 97), c = makeCanvas(S), g = c.getContext("2d");
+    var img = g.createImageData(S, S);
+    for(var y = 0; y < S; y++) for(var x = 0; x < S; x++){
+      var dx = (x/S - 0.5) * 2, dy = (y/S - 0.52) * 2.6;
+      var fall = Math.max(0, 1 - (dx*dx + dy*dy));
+      var a = Math.pow(Math.max(0, h[y*S+x] - 0.34) / 0.66, 1.4) * Math.pow(fall, 1.3);
+      var i = (y*S+x)*4;
+      img.data[i] = img.data[i+1] = img.data[i+2] = 255;
+      img.data[i+3] = Math.min(1, a * 1.9) * 255;
+    }
+    g.putImageData(img, 0, 0);
+    var t = texFrom(c, false); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
+  })();
+  /* 5) Nubes volumétricas: capas de sprites tintados que derivan lento
+     sobre el destino. Lejos y translúcidas: dan cielo, no tapan nada. */
+  function addClouds(parent, cx, place, tintHex, seed, count){
+    var rnd = seededRand(seed || 5);
+    var tint = new THREE.Color(tintHex);
+    for(var i = 0; i < (count || 14); i++){
+      var mat = new THREE.SpriteMaterial({ map: cloudTex, transparent: true,
+        depthWrite: false, fog: false, opacity: 0.14 + rnd() * 0.18 });
+      mat.color.copy(tint).multiplyScalar(0.85 + rnd() * 0.3);
+      var sp = new THREE.Sprite(mat);
+      var w = 15 + rnd() * 22;
+      sp.scale.set(w, w * (0.3 + rnd() * 0.14), 1);
+      sp.position.set(cx - 62 + rnd() * 124, 17 + rnd() * 15, -34 - rnd() * 16);
+      sp.renderOrder = 1;
+      sp.userData.tier = i % 2; /* en Suave se dibuja la mitad */
+      parent.add(sp); cloudSprites.push(sp);
+      (function(sprite, speed, baseX){
+        realAnim.push({ place: place, fn: function(t){
+          sprite.position.x = baseX + Math.sin(t * speed + baseX * 0.05) * 4.5;
+        }});
+      })(sp, 0.012 + rnd() * 0.02, sp.position.x);
+    }
+  }
+  /* 3) Velo de horizonte: la dispersión atmosférica tiñe lo lejano del
+     color del atardecer sin blanquear el primer plano. */
+  var hazeTex = (function(){
+    var c = makeCanvas(16, 128), g = c.getContext("2d");
+    var grad = g.createLinearGradient(0, 0, 0, 128);
+    grad.addColorStop(0, "rgba(255,255,255,0)");
+    grad.addColorStop(0.72, "rgba(255,255,255,.55)");
+    grad.addColorStop(1, "rgba(255,255,255,.95)");
+    g.fillStyle = grad; g.fillRect(0, 0, 16, 128);
+    var t = texFrom(c, false); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
+  })();
+  function addHaze(parent, cx, colorHex, opacity){
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(180, 17),
+      new THREE.MeshBasicMaterial({ map: hazeTex, color: colorHex, transparent: true,
+        opacity: opacity, depthWrite: false, fog: false }));
+    m.position.set(cx, 7.5, -45); m.renderOrder = 1;
+    parent.add(m); return m;
+  }
+  /* 6) Partículas GPU: el vertex shader las mueve (caída + balanceo),
+     la CPU no toca ni una. Polvo, pétalos o rocío según el lugar. */
+  function addParticles(parent, opts){
+    var count = opts.count || 320, rnd = seededRand(opts.seed || 3);
+    var pos = new Float32Array(count * 3), seed = new Float32Array(count);
+    for(var i = 0; i < count; i++){
+      pos[i*3]   = opts.cx + (rnd() - 0.5) * opts.w;
+      pos[i*3+1] = opts.y0 + rnd() * (opts.y1 - opts.y0);
+      pos[i*3+2] = opts.cz + (rnd() - 0.5) * opts.d;
+      seed[i] = rnd() * 100;
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute("aSeed", new THREE.BufferAttribute(seed, 1));
+    var mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: {
+        uTime: GFXU.uTime,
+        uColor: { value: new THREE.Color(opts.color) },
+        uOpacity: { value: opts.opacity == null ? 0.55 : opts.opacity },
+        uSize: { value: opts.size || 26 },
+        uFall: { value: REDUCED_MOTION ? 0.02 : (opts.fall || 0.12) },
+        uSway: { value: opts.sway == null ? 0.55 : opts.sway },
+        uY0: { value: opts.y0 }, uYRange: { value: opts.y1 - opts.y0 }
+      },
+      vertexShader: [
+        "attribute float aSeed;",
+        "uniform float uTime; uniform float uSize; uniform float uFall;",
+        "uniform float uSway; uniform float uY0; uniform float uYRange;",
+        "varying float vTwinkle;",
+        "void main(){",
+        "  vec3 p = position;",
+        "  float fallSpeed = uFall * (0.55 + fract(aSeed * 0.371) * 0.9);",
+        "  p.y = uY0 + mod(p.y - uY0 - uTime * fallSpeed, uYRange);",
+        "  p.x += sin(uTime * (0.24 + fract(aSeed * 0.613) * 0.4) + aSeed) * uSway;",
+        "  p.z += cos(uTime * 0.19 + aSeed * 1.7) * uSway * 0.7;",
+        "  vTwinkle = 0.55 + 0.45 * sin(uTime * (1.1 + fract(aSeed * 0.917) * 1.6) + aSeed * 3.1);",
+        "  vec4 mv = modelViewMatrix * vec4(p, 1.0);",
+        "  gl_PointSize = clamp(uSize / max(1.0, -mv.z), 1.0, 9.0);",
+        "  gl_Position = projectionMatrix * mv;",
+        "}"
+      ].join("\n"),
+      fragmentShader: [
+        "uniform vec3 uColor; uniform float uOpacity; varying float vTwinkle;",
+        "void main(){",
+        "  vec2 c = gl_PointCoord - 0.5;",
+        "  float a = smoothstep(0.5, 0.05, length(c)) * uOpacity * vTwinkle;",
+        "  if(a < 0.003) discard;",
+        "  gl_FragColor = vec4(uColor, a);",
+        "}"
+      ].join("\n")
+    });
+    var points = new THREE.Points(geo, mat);
+    points.frustumCulled = false; points.renderOrder = 6;
+    parent.add(points);
+    particleSystems.push({ geo: geo, count: count });
+    return points;
+  }
+  /* Polvo dorado flotando en la luz del salón */
+  addParticles(scene, { cx:0, cz:-6, w:19, d:66, y0:0.3, y1:6.2, count:340,
+    color:0xffd9a0, opacity:0.4, size:20, fall:0.07, sway:0.4, seed:21 });
+
   /* ---------- 7) Planar reflection + 8) cáusticas (agua y espejo) ---------- */
   var reflectors = [];
   function makeReflector(w, h, opts){
@@ -2859,6 +2991,7 @@ function initSalon(){
     var isWater = opts.type === "water";
     var uniforms = {
       uTime: GFXU.uTime, uExposure: GFXU.uExposure, uDirect: { value: postOK ? 0 : 1 },
+      uWaveAmp: GFXU.uWaveAmp, uWaveOn: { value: isWater ? 1 : 0 },
       tReflect: { value: rt.texture },
       uTexMatrix: { value: new THREE.Matrix4() },
       uDeep: { value: new THREE.Color(opts.deep || 0x1d4e63) },
@@ -2868,18 +3001,36 @@ function initSalon(){
     };
     var mat = new THREE.ShaderMaterial({
       transparent: isWater, depthWrite: !isWater, uniforms: uniforms,
+      /* 4) Olas Gerstner: tres trenes de olas desplazan la superficie
+         en el vertex shader y su derivada alimenta la normal */
       vertexShader: [
-        "uniform mat4 uTexMatrix;",
-        "varying vec2 vUv; varying vec3 vWorldPos; varying vec4 vProj;",
-        "void main(){ vUv = uv; vProj = uTexMatrix * vec4(position, 1.0);",
-        "  vec4 wp = modelMatrix * vec4(position, 1.0); vWorldPos = wp.xyz;",
+        "uniform mat4 uTexMatrix; uniform float uTime;",
+        "uniform float uWaveAmp; uniform float uWaveOn;",
+        "varying vec2 vUv; varying vec3 vWorldPos; varying vec4 vProj; varying vec3 vWaveN;",
+        "void main(){ vUv = uv;",
+        "  vec3 p = position; vec2 q = position.xy;",
+        "  float h = 0.0; vec2 grad = vec2(0.0);",
+        "  vec2 d1 = normalize(vec2(1.0, 0.35));",
+        "  float ph1 = dot(d1, q) * 0.55 + uTime * 1.15;",
+        "  h += 0.055 * sin(ph1); grad += d1 * (0.055 * 0.55 * cos(ph1));",
+        "  vec2 d2 = normalize(vec2(-0.6, 1.0));",
+        "  float ph2 = dot(d2, q) * 0.95 + uTime * 1.6;",
+        "  h += 0.034 * sin(ph2); grad += d2 * (0.034 * 0.95 * cos(ph2));",
+        "  vec2 d3 = normalize(vec2(0.8, -0.7));",
+        "  float ph3 = dot(d3, q) * 1.9 + uTime * 2.3;",
+        "  h += 0.016 * sin(ph3); grad += d3 * (0.016 * 1.9 * cos(ph3));",
+        "  p.z += h * uWaveAmp * uWaveOn;",
+        "  p.xy -= grad * 0.55 * uWaveAmp * uWaveOn; /* crestas afiladas */",
+        "  vWaveN = normalize(vec3(-grad.x, -grad.y, 1.0));",
+        "  vProj = uTexMatrix * vec4(p, 1.0);",
+        "  vec4 wp = modelMatrix * vec4(p, 1.0); vWorldPos = wp.xyz;",
         "  gl_Position = projectionMatrix * viewMatrix * wp; }"
       ].join("\n"),
       fragmentShader: [
         "uniform float uTime; uniform float uExposure; uniform float uDirect;",
         "uniform sampler2D tReflect; uniform vec3 uDeep; uniform vec3 uTint;",
-        "uniform vec3 uNormalW; uniform float uReflectMix;",
-        "varying vec2 vUv; varying vec3 vWorldPos; varying vec4 vProj;",
+        "uniform vec3 uNormalW; uniform float uReflectMix; uniform float uWaveAmp;",
+        "varying vec2 vUv; varying vec3 vWorldPos; varying vec4 vProj; varying vec3 vWaveN;",
         GLSL_ACES, GLSL_NOISE,
         "void main(){",
         "  vec3 V = normalize(cameraPosition - vWorldPos);",
@@ -2887,7 +3038,8 @@ function initSalon(){
           "  vec2 wuv = vWorldPos.xz * 0.85;",
           "  float n1 = gFbm(wuv + vec2(uTime*0.14, uTime*0.09));",
           "  float n2 = gFbm(wuv*1.7 - vec2(uTime*0.11, uTime*0.16));",
-          "  vec3 N = normalize(vec3((n1-0.5)*0.55, 1.0, (n2-0.5)*0.55));",
+          "  vec3 N = normalize(vec3((n1-0.5)*0.55, 1.0, (n2-0.5)*0.55)",
+          "    + vec3(vWaveN.x, 0.0, -vWaveN.y) * 1.15 * uWaveAmp);",
           "  float fres = 0.04 + 0.96 * pow(1.0 - max(dot(V, N), 0.0), 5.0);",
           "  vec2 puv = vProj.xy / max(vProj.w, 0.0001) + N.xz * 0.075;",
           "  vec3 refl = texture2D(tReflect, puv).rgb * uTint;",
@@ -2914,7 +3066,8 @@ function initSalon(){
         "}"
       ].join("\n")
     });
-    var mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    var mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, h, isWater ? 110 : 1, isWater ? 26 : 1), mat);
     var virtualCam = new THREE.PerspectiveCamera();
     var entry = { mesh: mesh, rt: rt, cz: opts.cz || 0, place: opts.place || null, uniforms: uniforms,
       update: function(){
@@ -2959,13 +3112,21 @@ function initSalon(){
       blending: opts.additive ? THREE.AdditiveBlending : THREE.NormalBlending,
       side: opts.doubleSide ? THREE.DoubleSide : THREE.FrontSide,
       uniforms: { uTime: GFXU.uTime, uExposure: GFXU.uExposure, uDirect: { value: postOK ? 0 : 1 },
+        uWaveAmp: GFXU.uWaveAmp, uWaveOn: { value: opts.waves ? 1 : 0 },
         uBase: { value: new THREE.Color(opts.base || 0x14404f) },
         uLight: { value: new THREE.Color(opts.light || 0xbfeaff) },
         uScale: { value: opts.scale || 3.2 }, uStrength: { value: opts.strength || 0.85 } },
+      /* 4) Olas Gerstner también en océano y bahía (opts.waves) */
       vertexShader: [
+        "uniform float uTime; uniform float uWaveAmp; uniform float uWaveOn;",
         "varying vec2 vUv; varying vec3 vWorldPos;",
         "void main(){ vUv = uv;",
-        "  vec4 wp = modelMatrix * vec4(position, 1.0); vWorldPos = wp.xyz;",
+        "  vec3 p = position; vec2 q = position.xy;",
+        "  float h = 0.09 * sin(dot(normalize(vec2(0.3, 1.0)), q) * 0.42 + uTime * 1.05)",
+        "          + 0.05 * sin(dot(normalize(vec2(1.0, 0.45)), q) * 0.8 + uTime * 1.5)",
+        "          + 0.025 * sin(dot(normalize(vec2(-0.7, 0.7)), q) * 1.7 + uTime * 2.2);",
+        "  p.z += h * uWaveAmp * uWaveOn;",
+        "  vec4 wp = modelMatrix * vec4(p, 1.0); vWorldPos = wp.xyz;",
         "  gl_Position = projectionMatrix * viewMatrix * wp; }"
       ].join("\n"),
       fragmentShader: [
@@ -2997,10 +3158,10 @@ function initSalon(){
   postQuad.frustumCulled = false; postScene.add(postQuad);
   var brightMat = new THREE.ShaderMaterial({
     depthTest: false, depthWrite: false,
-    /* Umbral muy alto (2.35) y bloom débil (0.10): solo las llamas y
-       bombillas (emisivo 3+) entran al bloom; paredes, fotos y marcos
-       quedan fuera y ya no aparece el halo/fondo blanco alrededor */
-    uniforms: { tDiffuse: { value: null }, uThreshold: { value: 2.35 } },
+    /* 7) Bloom emisivo selectivo: umbral 1.12 — solo lámparas, velas,
+       faro de la torre, antorcha y pantallas superan ese brillo en HDR.
+       Paredes, fotos, cielo y marcos quedan fuera: sin halo blanco. */
+    uniforms: { tDiffuse: { value: null }, uThreshold: { value: 1.12 } },
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
     fragmentShader: [
       "uniform sampler2D tDiffuse; uniform float uThreshold; varying vec2 vUv;",
@@ -3029,21 +3190,29 @@ function initSalon(){
   var compositeMat = new THREE.ShaderMaterial({
     depthTest: false, depthWrite: false,
     uniforms: { tScene: { value: null }, tBloom: { value: null },
-                uBloom: { value: 0 }, uExposure: GFXU.uExposure },
+                uBloom: { value: 0 }, uMotion: { value: 0 }, uExposure: GFXU.uExposure },
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
     fragmentShader: [
       "uniform sampler2D tScene; uniform sampler2D tBloom;",
-      "uniform float uBloom; uniform float uExposure; varying vec2 vUv;",
+      "uniform float uBloom; uniform float uMotion; uniform float uExposure; varying vec2 vUv;",
       GLSL_ACES,
       "void main(){",
-      "  vec3 col = texture2D(tScene, vUv).rgb;",
+      /* 8) Desenfoque de movimiento radial: 5 muestras hacia el centro,
+         intensidad según la velocidad de la cámara (uMotion, máx. sutil) */
+      "  vec2 dir = (vUv - 0.5) * uMotion;",
+      "  vec3 col = texture2D(tScene, vUv).rgb * 0.36",
+      "    + texture2D(tScene, vUv - dir * 0.35).rgb * 0.22",
+      "    + texture2D(tScene, vUv - dir * 0.7).rgb * 0.18",
+      "    + texture2D(tScene, vUv - dir * 1.05).rgb * 0.14",
+      "    + texture2D(tScene, vUv - dir * 1.4).rgb * 0.10;",
       "  vec3 bloom = texture2D(tBloom, vUv).rgb;",
       "  bloom = mix(vec3(0.0), bloom, vec3(equal(bloom, bloom)));",
       "  col = mix(vec3(0.0), col, vec3(equal(col, col)));",
-      "  col += bloom * uBloom;",
+      /* tinte cálido: el brillo es de lámpara/vela, nunca blanco frío */
+      "  col += bloom * uBloom * vec3(1.0, 0.82, 0.6);",
       "  float vig = 1.0 - 0.16 * pow(length(vUv - 0.5) * 1.35, 2.2);",
       "  col *= vig;",
-      "  col = toSRGB(acesFilmic(col * uExposure)); /* 12) ACES filmic */",
+      "  col = toSRGB(acesFilmic(col * uExposure)); /* ACES filmic */",
       "  gl_FragColor = vec4(col, 1.0); }"
     ].join("\n")
   });
@@ -3070,15 +3239,33 @@ function initSalon(){
   }
   function renderFrame(){
     if(!postOK){ renderer.render(scene, camera); return; }
-    /* Sin bloom: se renderiza la escena y se compone directo con ACES.
-       Nada de bright-pass ni blur: ningún halo blanco alrededor de
-       marcos, fotos o lámparas, en PC ni en móvil. */
     renderer.setRenderTarget(sceneRT);
     renderer.render(scene, camera);
+    /* 7) Bloom: bright-pass con umbral alto + blur gaussiano en dos
+       pasadas. En Suave (bloom 0) se salta y el composite va directo. */
+    if(GFX.bloom > 0){
+      var db = new THREE.Vector2();
+      renderer.getDrawingBufferSize(db);
+      postQuad.material = brightMat;
+      brightMat.uniforms.tDiffuse.value = sceneRT.texture;
+      renderer.setRenderTarget(bloomA);
+      renderer.render(postScene, postCam);
+      for(var pass = 0; pass < 2; pass++){
+        postQuad.material = blurMat;
+        blurMat.uniforms.tDiffuse.value = bloomA.texture;
+        blurMat.uniforms.uDir.value.set(1 / Math.max(2, db.x >> 2), 0);
+        renderer.setRenderTarget(bloomB);
+        renderer.render(postScene, postCam);
+        blurMat.uniforms.tDiffuse.value = bloomB.texture;
+        blurMat.uniforms.uDir.value.set(0, 1 / Math.max(2, db.y >> 2));
+        renderer.setRenderTarget(bloomA);
+        renderer.render(postScene, postCam);
+      }
+    }
     postQuad.material = compositeMat;
     compositeMat.uniforms.tScene.value = sceneRT.texture;
     compositeMat.uniforms.tBloom.value = bloomA.texture;
-    compositeMat.uniforms.uBloom.value = 0;
+    compositeMat.uniforms.uBloom.value = GFX.bloom;
     renderer.setRenderTarget(null);
     renderer.render(postScene, postCam);
   }
@@ -3242,10 +3429,10 @@ function initSalon(){
      con cielo, monumento enorme al frente y su punto para soltar. */
   var DEST_X = { paris:200, venecia:390, galapagos:580, nuevayork:770 };
   var DEST_INFO = {
-    paris:    { name:"París",       sky:0xf2a65a, fog:0xe8906a, hint:"🔒 Camina al marcador dorado: tu candado en el puente" },
-    venecia:  { name:"Venecia",     sky:0xbfe0ee, fog:0xd9e6dd, hint:"🍾 Camina al marcador dorado: tu botella junto al canal" },
-    galapagos:{ name:"Galápagos",   sky:0xa8dcf2, fog:0xcdeef2, hint:"🌊 Camina al marcador dorado: escríbelo en la arena" },
-    nuevayork:{ name:"Nueva York",  sky:0x8a6a8e, fog:0xa87a7e, hint:"📺 Camina al marcador dorado: tu pantalla gigante" }
+    paris:    { name:"París",       sky:0xf2a65a, fog:0xe8906a, fogD:0.0075, hint:"🔒 Camina al marcador dorado: tu candado en el puente" },
+    venecia:  { name:"Venecia",     sky:0xbfe0ee, fog:0xd9e6dd, fogD:0.0055, hint:"🍾 Camina al marcador dorado: tu botella junto al canal" },
+    galapagos:{ name:"Galápagos",   sky:0xa8dcf2, fog:0xcdeef2, fogD:0.0045, hint:"🌊 Camina al marcador dorado: escríbelo en la arena" },
+    nuevayork:{ name:"Nueva York",  sky:0x8a6a8e, fog:0xa87a7e, fogD:0.0068, hint:"📺 Camina al marcador dorado: tu pantalla gigante" }
   };
   var SLOTS = [];
   Object.keys(SLOT_ZONES).forEach(function(place){
@@ -3889,6 +4076,20 @@ function initSalon(){
       g.fillStyle = base; g.fillRect(0,0,w,h);
       var rnd = seededRand(seed||7);
       for(var i=0;i<500;i++){ g.fillStyle = "rgba(0,0,0,"+(rnd()*0.06)+")"; g.fillRect(rnd()*w,rnd()*h,3,3); }
+      /* 2) PBR: la pintura se ensucia — chorreones bajo cornisas, líneas
+         de planta y salpicadura oscura en la base, como un edificio real */
+      for(var s=0;s<26;s++){
+        var sx = rnd()*w, sy = rnd()*h*0.7, sl = 30+rnd()*120;
+        var grd = g.createLinearGradient(0,sy,0,sy+sl);
+        grd.addColorStop(0,"rgba(40,28,18,"+(0.10+rnd()*0.14)+")");
+        grd.addColorStop(1,"rgba(40,28,18,0)");
+        g.fillStyle = grd; g.fillRect(sx,sy,2+rnd()*5,sl);
+      }
+      g.fillStyle = "rgba(0,0,0,.13)";
+      for(var fl=1;fl<rows;fl++) g.fillRect(0, fl*(h/rows)-1, w, 2);
+      var baseGrd = g.createLinearGradient(0,h-64,0,h);
+      baseGrd.addColorStop(0,"rgba(30,22,14,0)"); baseGrd.addColorStop(1,"rgba(30,22,14,.42)");
+      g.fillStyle = baseGrd; g.fillRect(0,h-64,w,64);
       var cw = w/cols, ch = h/rows, ww = cw*0.48, wh = ch*0.62;
       for(var r=0;r<rows;r++) for(var c=0;c<cols;c++){
         var x = c*cw + (cw-ww)/2, y = r*ch + (ch-wh)/2;
@@ -3907,8 +4108,10 @@ function initSalon(){
     dbox(w,h,d,std(new THREE.Color(base).multiplyScalar(0.82).getHex(),.92),0,h/2,0,grp);
     var cols = Math.max(3, Math.round(w/1.7)), rows = Math.max(4, Math.round(h/2.3));
     var tex = facadeTex(base, opts.win||"#2e3a44", opts.arched, opts.lit||0, opts.seed||((x*13+z*7)|0), cols, rows);
-    var fmat = new THREE.MeshStandardMaterial({ map:tex, roughness:.9,
+    var fmat = new THREE.MeshStandardMaterial({ map:tex, roughness:.88, metalness:0,
+      normalMap:cloneTex(genNormal,3,4), roughnessMap:cloneTex(genRough,3,4),
       emissive:0xffffff, emissiveMap:tex, emissiveIntensity:opts.lit?0.42:0.04 });
+    fmat.normalScale = new THREE.Vector2(0.4, 0.4);
     if(face === "left" || face === "right"){
       dplane(d,h,fmat,(face==="left"?-1:1)*(w/2+0.03),h/2,0,0,(face==="left"?-1:1)*Math.PI/2,grp);
       dplane(w,h,fmat,0,h/2,d/2+0.03,0,0,grp); /* esquina terminada, sin pared lisa */
@@ -3994,6 +4197,23 @@ function initSalon(){
       while(x < w){ var bw = 60+rnd()*90, bh = 40+rnd()*55;
         g.fillRect(x,h-bh,bw,bh); g.fillRect(x+bw*0.3,h-bh-16,10,16); x += bw+8; }
     });
+    /* Realismo: nubes rosadas, velo de atardecer, pétalos en el aire y
+       una segunda fila Haussmann sembrada tras la torre */
+    addClouds(destGroup, cx, "paris", 0xffc4a8, 41, 14);
+    addHaze(destGroup, cx, 0xf2a65a, 0.32);
+    addParticles(destGroup, { cx:cx, cz:2, w:36, d:28, y0:0.3, y1:7.5, count:300,
+      color:0xffb8c9, opacity:0.5, size:22, fall:0.3, sway:0.95, seed:31 });
+    (function parisSkyline(){
+      var rnd = seededRand(140);
+      for(var ox = -44; ox <= 44; ox += 7.5 + rnd() * 3){
+        if(Math.abs(ox) < 11) continue; /* la torre manda en el centro */
+        var bh = 9 + rnd() * 6.5;
+        building(cx + ox, -35 - rnd() * 4, 7, bh, 7, "#d9c49c", "front",
+          { roof:0x4e5468, roofH:1.9, lit:0.4, seed:(200 + ox) | 0 });
+        dcyl(0.16,0.16,1.1,DM.stoneDark,cx+ox-1.8,bh+2.2,-35,destGroup,6);
+        dcyl(0.16,0.16,0.9,DM.stoneDark,cx+ox+2.1,bh+2.1,-35,destGroup,6);
+      }
+    })();
     /* puente / paseo donde caminas, Sena y orilla con césped */
     var deckMat = new THREE.MeshStandardMaterial({ color:0xcbb59a, roughness:.95,
       map:cloneTex(stoneAlbedo,18,9), normalMap:cloneTex(stoneNormal,18,9),
@@ -4117,6 +4337,21 @@ function initSalon(){
       g.fillRect(120,h-58,120,58); g.fillRect(872,h-150,26,150);
       g.beginPath(); g.moveTo(866,h-150); g.lineTo(885,h-196); g.lineTo(904,h-150); g.fill();
     });
+    addClouds(destGroup, cx, "venecia", 0xfdf3e0, 43, 12);
+    addHaze(destGroup, cx, 0xd9e6dd, 0.24);
+    addParticles(destGroup, { cx:cx, cz:-1, w:38, d:32, y0:0.2, y1:5.5, count:300,
+      color:0xcdf2ea, opacity:0.42, size:20, fall:0.05, sway:0.55, seed:37 });
+    (function veniceSkyline(){
+      var rnd = seededRand(150), cols = ["#c97a52","#e0a56a","#b85c48","#d9b98a","#a86a72"];
+      for(var ox = -42; ox <= 42; ox += 8 + rnd() * 3){
+        if(Math.abs(ox) < 14) continue; /* el Rialto manda en el centro */
+        var bh = 10 + rnd() * 6;
+        building(cx + ox, -31 - rnd() * 4, 7.5, bh, 7, cols[Math.abs(ox | 0) % cols.length],
+          "front", { arched:true, lit:0.2, seed:(300 + ox) | 0 });
+        var fum = dcyl(0.22,0.34,1.5,DM.cream,cx+ox+2,bh+0.75,-31,destGroup,8);
+        fum.scale.z = 0.8;
+      }
+    })();
     var quayMat = new THREE.MeshStandardMaterial({ color:0xd8c2a2, roughness:.95,
       map:cloneTex(stoneAlbedo,20,4), normalMap:cloneTex(stoneNormal,20,4),
       roughnessMap:cloneTex(stoneRough,20,4), aoMap:cloneTex(stoneAO,20,4) });
@@ -4208,6 +4443,19 @@ function initSalon(){
       g.beginPath(); g.moveTo(620,h); g.lineTo(790,h-120); g.lineTo(960,h); g.fill();
       g.beginPath(); g.moveTo(0,h); g.lineTo(150,h-84); g.lineTo(320,h); g.fill();
     });
+    addClouds(destGroup, cx, "galapagos", 0xeaf7ff, 47, 13);
+    addHaze(destGroup, cx, 0xcdeef2, 0.2);
+    addParticles(destGroup, { cx:cx, cz:-5, w:42, d:26, y0:0.2, y1:4.8, count:300,
+      color:0xe8fbff, opacity:0.45, size:20, fall:0.04, sway:0.7, seed:39 });
+    (function galapagosIslets(){
+      var rnd = seededRand(160);
+      for(var i = 0; i < 7; i++){
+        var ix = cx - 52 + i * 17 + rnd() * 6, iz = -44 - rnd() * 6;
+        if(Math.abs(ix - cx) < 13) continue;
+        dsph(6 + rnd() * 5, std(0x46685a,.98), ix, -2.2, iz, destGroup, 1.35, 0.5, 1);
+        dsph(1.4 + rnd(), DM.rock, ix + 4, 0.2, iz + 5, destGroup, 1, 0.7, 1);
+      }
+    })();
     var sandTex = canvasTex(256,256,function(g,w,h){
       g.fillStyle = "#eed9a8"; g.fillRect(0,0,w,h);
       var rnd = seededRand(31);
@@ -4217,8 +4465,8 @@ function initSalon(){
     sandTex.wrapS = sandTex.wrapT = THREE.RepeatWrapping; sandTex.repeat.set(10,4);
     DM.sand = new THREE.MeshStandardMaterial({ map:sandTex, roughness:1 });
     dplane(84,28,DM.sand,cx,0,5,-Math.PI/2);                       /* la playa */
-    var ocean = new THREE.Mesh(new THREE.PlaneGeometry(130,38),
-      makeCausticsMat({ base:0x1d8aa8, light:0xcdf6f2, scale:2.4, strength:.75 }));
+    var ocean = new THREE.Mesh(new THREE.PlaneGeometry(130,38,110,30),
+      makeCausticsMat({ base:0x1d8aa8, light:0xcdf6f2, scale:2.4, strength:.75, waves:true }));
     ocean.rotation.x = -Math.PI/2; ocean.position.set(cx,0.04,-27); destGroup.add(ocean);
     /* espuma y ola que sube a borrar lo escrito en la arena */
     var foamMat = new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:.75, depthWrite:false });
@@ -4341,12 +4589,38 @@ function initSalon(){
           if(rnd()>0.5) g.fillRect(wx,wy,8,11);
         g.fillStyle = "#171e38"; x += bw+7; }
     });
+    addClouds(destGroup, cx, "nuevayork", 0xc9a8c9, 53, 12);
+    addHaze(destGroup, cx, 0xa87a7e, 0.28);
+    addParticles(destGroup, { cx:cx, cz:4, w:38, d:26, y0:0.3, y1:8.5, count:320,
+      color:0xffc98a, opacity:0.45, size:20, fall:0.06, sway:0.5, seed:51 });
+    (function nySkyline(){
+      var rnd = seededRand(170);
+      var beaconMat = new THREE.MeshStandardMaterial({ color:0xff6a5e,
+        emissive:0xff2e22, emissiveIntensity:2.2 });
+      for(var ox = -50; ox <= 50; ox += 8.5 + rnd() * 3.5){
+        var bh = 24 + rnd() * 18;
+        building(cx + ox, -47 - rnd() * 4, 8, bh, 8,
+          ["#232c48","#2c3550","#1e2742"][Math.abs(ox | 0) % 3], "front",
+          { win:"#141c30", lit:0.65, seed:(400 + ox) | 0 });
+        if(rnd() > 0.45){
+          dcyl(0.05,0.09,4.5,DM.black,cx+ox,bh+2.2,-47,destGroup,6);
+          dsph(0.17,beaconMat,cx+ox,bh+4.6,-47);
+        } else {
+          dcyl(0.9,1.05,1.7,DM.wood,cx+ox+1.6,bh+0.85,-47,destGroup,10);
+          var wtRoof = new THREE.Mesh(new THREE.ConeGeometry(1.15,0.8,10), DM.stoneDark);
+          wtRoof.position.set(cx+ox+1.6,bh+2.1,-47); destGroup.add(wtRoof);
+        }
+      }
+      realAnim.push({ place:"nuevayork", fn:function(t){
+        beaconMat.emissiveIntensity = (Math.sin(t * 2.4) > 0.25) ? 2.6 : 0.25;
+      }});
+    })();
     var plazaMat = new THREE.MeshStandardMaterial({ color:0x9a948c, roughness:.92,
       map:cloneTex(stoneAlbedo,20,9), normalMap:cloneTex(stoneNormal,20,9),
       roughnessMap:cloneTex(stoneRough,20,9), aoMap:cloneTex(stoneAO,20,9) });
     dplane(60,26,plazaMat,cx,0,6,-Math.PI/2);                      /* plaza */
-    var harbor = new THREE.Mesh(new THREE.PlaneGeometry(130,30),
-      makeCausticsMat({ base:0x274b63, light:0xf7c9a8, scale:2.2, strength:.6 }));
+    var harbor = new THREE.Mesh(new THREE.PlaneGeometry(130,30,110,26),
+      makeCausticsMat({ base:0x274b63, light:0xf7c9a8, scale:2.2, strength:.6, waves:true }));
     harbor.rotation.x = -Math.PI/2; harbor.position.set(cx,0.03,-20); destGroup.add(harbor);
     dbox(60,0.5,0.8,DM.stoneDark,cx,0.22,-3.4);
     railing(cx,-3.1,44,DM.stoneDark);
@@ -4836,6 +5110,8 @@ function initSalon(){
   /* Dónde estás: "hall" (los cuartos de casa) o un destino abierto */
   var currentPlace = "hall";
   var cine = null; /* llegada cinematográfica: 2 s mirando el monumento */
+  var baseFov = 55, motionSmooth = 0;
+  var prevCamPos = new THREE.Vector3(), prevLookDir = new THREE.Vector3(0, 0, -1);
   var AREAS = {
     paris:    { minX:DEST_X.paris-15,    maxX:DEST_X.paris+15,    minZ:-2.6, maxZ:16.5, spawnZ:11 },
     venecia:  { minX:DEST_X.venecia-15,  maxX:DEST_X.venecia+15,  minZ:9.1,  maxZ:17.5, spawnZ:14.5 },
@@ -4955,20 +5231,25 @@ function initSalon(){
   };
   var currentThemeGfx = THEME_GFX.calido;
   var currentThemeName = "calido";
+  /* 3) Dispersión atmosférica: cada destino tiñe cielo, suelo y sol */
   var DEST_LIGHT = {
-    paris:    { hemi:0.95, key:1.3,  amb:0.3,  exposure:1.12 },
-    venecia:  { hemi:1.2,  key:1.45, amb:0.42, exposure:1.13 },
-    galapagos:{ hemi:1.32, key:1.55, amb:0.45, exposure:1.1 },
-    nuevayork:{ hemi:0.88, key:1.15, amb:0.3,  exposure:1.14 }
+    paris:    { hemi:0.95, key:1.3,  amb:0.3,  exposure:1.12, hemiSky:0xffd9b8, hemiGround:0x8a5a44, keyColor:0xffc98a, rim:0xffbe78 },
+    venecia:  { hemi:1.2,  key:1.45, amb:0.42, exposure:1.13, hemiSky:0xd9f0f2, hemiGround:0x7a8a72, keyColor:0xfff0d6, rim:0xcdf2ea },
+    galapagos:{ hemi:1.32, key:1.55, amb:0.45, exposure:1.1,  hemiSky:0xd9f6ff, hemiGround:0xa88a5a, keyColor:0xfff6da, rim:0xbfeaff },
+    nuevayork:{ hemi:0.88, key:1.15, amb:0.3,  exposure:1.14, hemiSky:0xc9b8d9, hemiGround:0x4a3a44, keyColor:0xffd9a8, rim:0xffb8c9 }
   };
   function refreshSky(){
     Object.keys(destGroups).forEach(function(k){ destGroups[k].visible = (k === currentPlace); });
     var dest = DEST_INFO[currentPlace];
     if(dest){
       scene.background = new THREE.Color(dest.sky);
-      scene.fog = new THREE.FogExp2(dest.fog, 0.0011);
+      scene.fog = new THREE.FogExp2(dest.fog, dest.fogD || 0.0011);
       var dl = DEST_LIGHT[currentPlace];
       if(dl){ hemi.intensity = dl.hemi; key.intensity = dl.key;
+        if(dl.hemiSky) hemi.color.setHex(dl.hemiSky);
+        if(dl.hemiGround) hemi.groundColor.setHex(dl.hemiGround);
+        if(dl.keyColor) key.color.setHex(dl.keyColor);
+        if(dl.rim) GFXU.uRimColor.value.setHex(dl.rim);
         whiteAmbient.intensity = dl.amb;
         renderer.toneMappingExposure = dl.exposure; GFXU.uExposure.value = dl.exposure; }
     } else {
@@ -4977,6 +5258,8 @@ function initSalon(){
       currentThemeGfx = THEME_GFX[currentThemeName] || THEME_GFX.calido;
       scene.fog = new THREE.FogExp2(currentThemeGfx.fog, currentThemeGfx.density);
       hemi.intensity = t.hemiInt; key.intensity = t.keyInt;
+      hemi.color.setHex(t.hemiSky); hemi.groundColor.setHex(t.hemiGround);
+      key.color.setHex(t.key); GFXU.uRimColor.value.setHex(currentThemeGfx.rim);
       whiteAmbient.intensity = (t.amb != null ? t.amb : 0.38);
       renderer.toneMappingExposure = t.exposure; GFXU.uExposure.value = t.exposure;
     }
@@ -5032,16 +5315,24 @@ function initSalon(){
     renderer.shadowMap.needsUpdate = true;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,
       isSoftwareGL ? 0.65 : cine ? 1.25 : detailed ? 1.15 : 0.9));
-    /* 11) bloom, 7) reflexión planar y 10) volumetría según el nivel */
-    GFX.bloom = 0; /* bloom eliminado en todos los niveles */
+    /* Realismo por nivel: Suave conserva atmósfera, olas y algunas
+       partículas/nubes; Detallado suma bloom cálido y movimiento sutil;
+       Cine sube ambos. Nunca bloom blanco sobre paredes o fotos. */
+    GFX.bloom = cine ? 0.38 : detailed ? 0.2 : 0;
     compositeMat.uniforms.uBloom.value = GFX.bloom;
+    GFX.motion = REDUCED_MOTION ? 0 : cine ? 1 : detailed ? 0.55 : 0;
+    GFXU.uWaveAmp.value = detailed ? 1 : 0.45;
+    particleSystems.forEach(function(ps){
+      ps.geo.setDrawRange(0, Math.floor(ps.count * (cine ? 1 : detailed ? 0.85 : 0.4)));
+    });
+    cloudSprites.forEach(function(sp){ sp.visible = detailed || sp.userData.tier === 0; });
     GFX.reflection = detailed;
     reflectors.forEach(function(r){ r.uniforms.uReflectMix.value = detailed ? 1 : 0; });
     GFX.volumetric = false;
-    volumetricGroup.visible = false;
+    volumetricGroup.visible = false; /* haces interiores: seguirían blanqueando */
     glowGroup.visible = false;
     setVolumetric(0, currentThemeGfx.vol);
-    GFXU.uRimStrength.value = 0; /* sin brillo de borde blanco */
+    GFXU.uRimStrength.value = cine ? 0.5 : detailed ? 0.34 : 0;
     if(postOK && sceneRT){
       var samples = isSoftwareGL ? 0 : cine ? 2 : 0;
       if(sceneRT.samples !== samples){ sceneRT.samples = samples; sceneRT.dispose(); }
@@ -5104,7 +5395,7 @@ function initSalon(){
       cine = { start:performance.now(), dur:2300,
         fromPos:new THREE.Vector3(cx-15, 10.5, 33),
         fromLook:new THREE.Vector3(cx, 8.5, -24) };
-      camera.fov = 63; camera.updateProjectionMatrix(); /* el monumento entero, también en móvil */
+      baseFov = 63; camera.fov = baseFov; camera.updateProjectionMatrix(); /* el monumento entero, también en móvil */
       camPos.copy(cine.fromPos);
       camera.position.copy(camPos);
       camera.lookAt(cine.fromLook);
@@ -5122,7 +5413,7 @@ function initSalon(){
       if(cz === undefined || cz === null) return;
       currentPlace = "hall";
       cine = null;
-      camera.fov = 55; camera.updateProjectionMatrix();
+      baseFov = 55; camera.fov = baseFov; camera.updateProjectionMatrix();
       avatar.position.set(0, 0, Math.max(-39, Math.min(27.5, cz + 3.5)));
       avatar.rotation.y = Math.PI;
       camPos.set(0, 5.6, avatar.position.z + 9.5);
@@ -5239,6 +5530,7 @@ function initSalon(){
       camera.updateMatrixWorld();
       /* Vida de cada destino: barcaza, góndolas, ola, pájaros, ferry… */
       destAnim.forEach(function(a){ if(a.place === currentPlace) a.fn(t); });
+      realAnim.forEach(function(a){ if(a.place === currentPlace) a.fn(t); }); /* nubes, balizas */
 
       /* Motor Cine: reloj de shaders, luz clave que sigue al personaje
          (sombras suaves siempre nítidas), dirección de luz para SSS/rim,
@@ -5280,8 +5572,27 @@ function initSalon(){
         });
       }
 
+      /* 8) Desenfoque de movimiento + FOV: la velocidad real de la cámara
+         (traslado + giro) alimenta uMotion; al caminar el FOV se abre
+         un poco y la escena «respira» como en un juego de verdad. */
+      var camDelta = camera.position.distanceTo(prevCamPos);
+      var lookDir = new THREE.Vector3();
+      camera.getWorldDirection(lookDir);
+      var turnDelta = lookDir.angleTo(prevLookDir);
+      var camSpeed = (camDelta > 8 || dt <= 0) ? 0
+        : camDelta / dt + turnDelta / dt * 2.2;
+      var motionTarget = Math.min(0.016, Math.max(0, camSpeed - 1.1) * 0.0022) * GFX.motion;
+      motionSmooth += (motionTarget - motionSmooth) * Math.min(1, dt * 7);
+      if(compositeMat) compositeMat.uniforms.uMotion.value = motionSmooth;
+      prevCamPos.copy(camera.position); prevLookDir.copy(lookDir);
+      var wantFov = baseFov + ((moving && !REDUCED_MOTION) ? 2.4 * GFX.motion : 0);
+      if(Math.abs(camera.fov - wantFov) > 0.02){
+        camera.fov += (wantFov - camera.fov) * Math.min(1, dt * 4);
+        camera.updateProjectionMatrix();
+      }
+
       updateNear();
-      renderFrame(); /* HDR + bloom emisivo + ACES filmic */
+      renderFrame(); /* HDR + bloom emisivo + movimiento + ACES filmic */
     }catch(err){ /* el bucle sigue vivo pase lo que pase */ }
   }
   setTimeout(animate, 30);
